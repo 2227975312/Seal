@@ -2,21 +2,139 @@ package com.junkfood.seal
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tencent.mmkv.MMKV
+import com.yausername.aria2c.Aria2c
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
+import java.nio.file.Files
+import kotlin.concurrent.thread
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Instrumented test, which will execute on an Android device.
- *
- * See [testing documentation](http://d.android.com/tools/testing).
- */
 @RunWith(AndroidJUnit4::class)
 class ExampleInstrumentedTest {
+    private val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+
     @Test
-    fun useAppContext() {
-        // Context of the app under test.
-        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.junkfood.Seal", appContext.packageName)
+    fun debugPackageAndSdk() {
+        assertEquals("com.junkfood.seal.debug", appContext.packageName)
+        assertEquals(37, appContext.applicationInfo.minSdkVersion)
+        assertEquals(37, appContext.applicationInfo.targetSdkVersion)
+    }
+
+    @Test
+    fun extractedDownloadExecutables() {
+        val dir = appContext.applicationInfo.nativeLibraryDir
+        for (name in listOf("python", "aria2c", "ffmpeg", "ffprobe")) {
+            val binary = File(dir, "lib$name.so")
+            assertTrue(binary.path, binary.canExecute())
+        }
+    }
+
+    private fun initTools() {
+        YoutubeDL.init(appContext)
+        FFmpeg.init(appContext)
+        Aria2c.init(appContext)
+    }
+
+    private fun runTool(name: String, vararg args: String): String {
+        val packages = File(appContext.noBackupFilesDir, "youtubedl-android/packages")
+        val libraries = listOf("python", "ffmpeg", "aria2c").joinToString(":") {
+            File(packages, "$it/usr/lib").absolutePath
+        }
+        val executable = File(appContext.applicationInfo.nativeLibraryDir, "lib$name.so")
+        val builder = ProcessBuilder(executable.absolutePath, *args).redirectErrorStream(true)
+        builder.environment()["LD_LIBRARY_PATH"] = libraries
+        val process = builder.start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        assertEquals(output, 0, process.waitFor())
+        return output
+    }
+
+    @Test
+    fun nativeToolsRunOnDevice() {
+        initTools()
+        assertTrue(runTool("python", "--version").contains("Python"))
+        assertTrue(runTool("aria2c", "--version").contains("aria2"))
+        assertTrue(runTool("ffprobe", "-version").contains("ffprobe"))
+        assertTrue(runTool("ffmpeg", "-version").contains("ffmpeg"))
+    }
+
+    @Test(timeout = 90000)
+    fun downloadAndMuxLocalMedia() {
+        initTools()
+        val dir = Files.createTempDirectory(appContext.cacheDir.toPath(), "seal-test").toFile()
+        try {
+            val video = File(dir, "sample.mp4")
+            val audio = File(dir, "tone.m4a")
+            val downloaded = File(dir, "download.mp4")
+            val result = File(dir, "merged.mp4")
+            runTool("ffmpeg", "-f", "lavfi", "-i", "color=s=64x64:d=1", "-c:v", "mpeg4", video.path)
+            runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", audio.path)
+            serveVideo(video.readBytes()) { url ->
+                val request = YoutubeDLRequest(url).apply {
+                    addOption("--no-playlist")
+                    addOption("--retries", 0)
+                    addOption("--socket-timeout", 5)
+                    addOption("-o", downloaded.path)
+                }
+                YoutubeDL.execute(request)
+            }
+            assertArrayEquals(video.readBytes(), downloaded.readBytes())
+            runTool("ffmpeg", "-i", downloaded.path, "-i", audio.path, "-c", "copy", result.path)
+            val streams = runTool("ffprobe", "-show_entries", "stream=codec_type", result.path)
+            assertTrue(streams.contains("codec_type=video"))
+            assertTrue(streams.contains("codec_type=audio"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun serveVideo(bytes: ByteArray, download: (String) -> Unit) {
+        val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+        val worker = thread(isDaemon = true) {
+            while (!server.isClosed) {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 5000
+                        val reader = socket.getInputStream().bufferedReader()
+                        val head = reader.readLine()?.startsWith("HEAD ") == true
+                        while (!reader.readLine().isNullOrEmpty()) {}
+                        val header = "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\n" +
+                            "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        val out = socket.getOutputStream()
+                        out.write(header.toByteArray())
+                        if (!head) out.write(bytes)
+                    }
+                } catch (_: SocketException) {
+                    // The downloader can close a probe request before consuming the body.
+                }
+            }
+        }
+        try {
+            download("http://127.0.0.1:${server.localPort}/sample.mp4")
+        } finally {
+            server.close()
+            worker.join(6000)
+        }
+    }
+
+    @Test
+    fun isolatedPreferenceRoundTrip() {
+        val store = MMKV.mmkvWithID("seal-instrumentation-test")
+        try {
+            assertTrue(store.encode("test", "Android 17"))
+            store.sync()
+            store.clearMemoryCache()
+            assertEquals("Android 17", store.decodeString("test"))
+        } finally {
+            store.removeValueForKey("test")
+        }
     }
 }

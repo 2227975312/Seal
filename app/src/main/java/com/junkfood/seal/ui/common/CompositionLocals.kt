@@ -1,6 +1,5 @@
 package com.junkfood.seal.ui.common
 
-import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -37,7 +36,7 @@ val LocalFixedColorRoles = staticCompositionLocalOf {
 fun SettingsProvider(windowWidthSizeClass: WindowWidthSizeClass, content: @Composable () -> Unit) {
     PreferenceUtil.AppSettingsStateFlow.collectAsState().value.run {
         val tonalPalettes =
-            if (isDynamicColorEnabled && Build.VERSION.SDK_INT >= 31)
+            if (isDynamicColorEnabled)
                 dynamicDarkColorScheme(LocalContext.current).toTonalPalettes()
             else
                 Color(seedColor)

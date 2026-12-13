@@ -1,6 +1,5 @@
 package com.junkfood.seal.ui.common
 
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
@@ -46,20 +45,6 @@ fun NavGraphBuilder.animatedComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
     deepLinks: List<NavDeepLink> = emptyList(),
-    usePredictiveBack: Boolean = Build.VERSION.SDK_INT >= 34,
-    content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
-) {
-    if (usePredictiveBack) {
-        animatedComposablePredictiveBack(route, arguments, deepLinks, content)
-    } else {
-        animatedComposableLegacy(route, arguments, deepLinks, content)
-    }
-}
-
-fun NavGraphBuilder.animatedComposablePredictiveBack(
-    route: String,
-    arguments: List<NamedNavArgument> = emptyList(),
-    deepLinks: List<NavDeepLink> = emptyList(),
     content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
 ) =
     composable(
@@ -82,31 +67,6 @@ fun NavGraphBuilder.animatedComposablePredictiveBack(
                     targetScale = 0.9f,
                     animationSpec = tween(durationMillis = 350, easing = EmphasizedAccelerate),
                 )
-        },
-        content = content,
-    )
-
-fun NavGraphBuilder.animatedComposableLegacy(
-    route: String,
-    arguments: List<NamedNavArgument> = emptyList(),
-    deepLinks: List<NavDeepLink> = emptyList(),
-    content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
-) =
-    composable(
-        route = route,
-        arguments = arguments,
-        deepLinks = deepLinks,
-        enterTransition = {
-            materialSharedAxisXIn(initialOffsetX = { (it * initialOffset).toInt() })
-        },
-        exitTransition = {
-            materialSharedAxisXOut(targetOffsetX = { -(it * initialOffset).toInt() })
-        },
-        popEnterTransition = {
-            materialSharedAxisXIn(initialOffsetX = { -(it * initialOffset).toInt() })
-        },
-        popExitTransition = {
-            materialSharedAxisXOut(targetOffsetX = { (it * initialOffset).toInt() })
         },
         content = content,
     )

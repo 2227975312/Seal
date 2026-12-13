@@ -1,5 +1,9 @@
 package com.junkfood.seal.ui.page.settings.network
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -24,7 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.booleanState
 import com.junkfood.seal.ui.component.BackButton
@@ -44,9 +52,12 @@ import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateValue
 import com.junkfood.seal.util.RATE_LIMIT
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
 fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateBack: () -> Unit) {
+    val context = LocalContext.current
+    val lan = rememberPermissionState(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    var requested by remember { mutableStateOf(false) }
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
             rememberTopAppBarState(),
@@ -141,6 +152,27 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
                         },
                         onClick = { showProxyDialog = true },
                         enabled = !isCustomCommandEnabled,
+                    )
+                }
+                item {
+                    PreferenceSwitch(
+                        title = stringResource(R.string.local_network_access),
+                        description = stringResource(R.string.local_network_access_desc),
+                        icon = Icons.Outlined.SettingsEthernet,
+                        isChecked = lan.status.isGranted,
+                        onClick = {
+                            if (lan.status.isGranted || requested) {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    )
+                                )
+                            } else {
+                                requested = true
+                                lan.launchPermissionRequest()
+                            }
+                        },
                     )
                 }
                 item {

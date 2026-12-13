@@ -1,0 +1,4 @@
+<resources>
+    <string name="local_network_access">Local network access</string>
+    <string name="local_network_access_desc">Allow connections to proxies and media servers on your local network. Manage access in app permissions.</string>
+</resources>

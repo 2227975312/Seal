@@ -1,12 +1,8 @@
-@file:OptIn(ExperimentalPermissionsApi::class)
-
 package com.junkfood.seal.ui.page.settings.directory
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,9 +68,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.booleanState
@@ -132,7 +126,7 @@ enum class Directory {
     CUSTOM_COMMAND,
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
@@ -145,6 +139,7 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
             canScroll = { true },
         )
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showSubdirectoryDialog by remember { mutableStateOf(false) }
@@ -177,10 +172,7 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
     var showOutputTemplateDialog by remember { mutableStateOf(false) }
 
-    val storagePermission =
-        rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
     val showDirectoryAlert =
-        Build.VERSION.SDK_INT >= 30 &&
             !Environment.isExternalStorageManager() &&
             (!audioDirectoryText.isValidDirectory() ||
                 !videoDirectoryText.isValidDirectory() ||
@@ -226,9 +218,7 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
     fun openDirectoryChooser(directory: Directory = Directory.VIDEO) {
         editingDirectory = directory
-        if (Build.VERSION.SDK_INT > 29 || storagePermission.status == PermissionStatus.Granted)
-            launcher.launch(null)
-        else storagePermission.launchPermissionRequest()
+        launcher.launch(null)
     }
 
     Scaffold(
@@ -262,9 +252,7 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
                         description = stringResource(R.string.permission_issue_desc),
                         icon = Icons.Filled.SdCardAlert,
                     ) {
-                        if (
-                            Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()
-                        ) {
+                        if (!Environment.isExternalStorageManager()) {
                             Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                                 data = Uri.parse("package:" + context.packageName)
@@ -415,7 +403,7 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
                         withContext(Dispatchers.Main) {
                             snackbarHostState.showSnackbar(
-                                context.getString(R.string.clear_temp_files_count).format(count)
+                                resources.getString(R.string.clear_temp_files_count).format(count)
                             )
                         }
                     }

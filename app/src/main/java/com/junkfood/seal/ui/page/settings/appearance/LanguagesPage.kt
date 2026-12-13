@@ -3,7 +3,6 @@ package com.junkfood.seal.ui.page.settings.appearance
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -51,7 +50,6 @@ import com.junkfood.seal.ui.component.PreferencesHintCard
 import com.junkfood.seal.ui.page.settings.about.weblate
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.LocaleLanguageCodeMap
-import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.setLanguage
 import com.junkfood.seal.util.toDisplayName
 import java.util.Locale
@@ -62,13 +60,9 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val intent =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Intent(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
-                val uri = Uri.fromParts("package", context.packageName, null)
-                data = uri
-            }
-        } else {
-            Intent()
+        Intent(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+            val uri = Uri.fromParts("package", context.packageName, null)
+            data = uri
         }
 
     val preferredLocales = remember {
@@ -110,13 +104,9 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
     val otherLocales = supportedLocales - suggestedLocales
 
     val isSystemLocaleSettingsAvailable =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.packageManager
-                .queryIntentActivities(intent, PackageManager.MATCH_ALL)
-                .isNotEmpty()
-        } else {
-            false
-        }
+        context.packageManager
+            .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .isNotEmpty()
     LanguagePageImpl(
         onNavigateBack = onNavigateBack,
         suggestedLocales = suggestedLocales,
@@ -129,7 +119,6 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
         },
         selectedLocale = selectedLocale,
     ) {
-        PreferenceUtil.saveLocalePreference(it)
         setLanguage(it)
     }
 }
@@ -269,7 +258,7 @@ private fun LanguagePagePreview() {
             onNavigateToSystemLocaleSettings = { /*TODO*/ },
             selectedLocale = language,
         ) {
-            language = it
+            language = it ?: Locale.getDefault()
         }
     }
 }

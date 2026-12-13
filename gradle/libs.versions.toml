@@ -1,46 +1,42 @@
 [versions]
-accompanist = "0.34.0"
-androidGradlePlugin = "8.7.2"
-androidxComposeBom = "2025.03.01"
-androidxCore = "1.15.0"
-androidMaterial = "1.12.0"
-androidxAppCompat = "1.7.0"
-androidxActivity = "1.10.1"
-graphics = "1.0.1"
-constraintLayout = "1.1.0"
+accompanist = "0.36.0"
+androidGradlePlugin = "9.5.3"
+androidxComposeBom = "2026.09.00"
+androidxCore = "1.19.1"
+androidMaterial = "1.14.0"
+androidxAppCompat = "1.8.0"
+androidxActivity = "1.13.0"
+constraintLayout = "1.1.2"
 
-androidxLifecycle = "2.8.7"
-androidxNavigation = "2.8.9"
+androidxLifecycle = "2.11.1"
+androidxNavigation = "2.10.2"
 
-androidxEspresso = "3.5.0"
-androidxTestExt = "1.1.4"
+androidxEspresso = "3.7.0"
+androidxTestExt = "1.3.0"
 
-
-coil = "2.5.0"
+coil = "2.7.0"
 
 junit4 = "4.13.2"
 
-kotlin = "2.0.20"
+kotlin = "2.3.21"
 
-coroutines = "1.9.0"
-datetime = "0.6.1"
-serialization = "1.7.2"
-okhttp = "5.0.0-alpha.10"
+coroutines = "1.11.0"
+serialization = "1.11.0"
+okhttp = "5.5.1"
 
-room = "2.6.1"
-ksp = "2.0.20-1.0.25"
+room = "2.8.5"
+ksp = "2.3.15"
 
-youtubedlAndroid = "0.17.3"
+youtubedlAndroid = "0.18.1"
 
-mmkv = "1.3.12"
-# pin to v1.3.x for 32-bit support
+mmkv = "2.4.3"
 
-koin = "4.0.0"
+koin = "4.2.2"
 
-ktfmt = "0.20.1"
+ktfmt = "0.29.0"
 
 [libraries]
-
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version = "1.1.0" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 android-material = { group = "com.google.android.material", name = "material", version.ref = "androidMaterial" }
@@ -49,12 +45,11 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 
 androidx-lifecycle-runtimeCompose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
 
-accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version.ref = "accompanist" }
+accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version = "0.37.3" }
 accompanist-webview = { group = "com.google.accompanist", name = "accompanist-webview", version.ref = "accompanist" }
 accompanist-pager-indicators = { group = "com.google.accompanist", name = "accompanist-pager-indicators", version.ref = "accompanist" }
 
-#androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
-androidx-compose-bom = { group = "androidx.compose", name = "compose-bom-alpha", version.ref = "androidxComposeBom" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-material-iconsExtended = { group = "androidx.compose.material", name = "material-icons-extended" }
@@ -65,8 +60,6 @@ androidx-compose-material = { group = "androidx.compose.material", name = "mater
 
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material3-windowSizeClass = { group = "androidx.compose.material3", name = "material3-window-size-class" }
-
-androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphics" }
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 
@@ -83,26 +76,18 @@ androidx-test-ext = { group = "androidx.test.ext", name = "junit-ktx", version.r
 
 androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "androidxEspresso" }
 
-
 coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "datetime" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 
 koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = "koin" }
 koin-compose = { group = "io.insert-koin", name = "koin-androidx-compose", version.ref = "koin" }
 
-
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
-
-#youtubedl-android-library = { group = "com.github.yausername.youtubedl_android", name = "library", version.ref = "youtubedlAndroid" }
-#youtubedl-android-ffmpeg = { group = "com.github.yausername.youtubedl_android", name = "ffmpeg", version.ref = "youtubedlAndroid" }
-#youtubedl-android-aria2c = { group = "com.github.yausername.youtubedl_android", name = "aria2c", version.ref = "youtubedlAndroid" }
 
 youtubedl-android-library = { group = "io.github.junkfood02.youtubedl-android", name = "library", version.ref = "youtubedlAndroid" }
 youtubedl-android-ffmpeg = { group = "io.github.junkfood02.youtubedl-android", name = "ffmpeg", version.ref = "youtubedlAndroid" }
@@ -115,12 +100,10 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 android-test = { id = "com.android.test", version.ref = "androidGradlePlugin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 room = { id = "androidx.room", version.ref = "room" }
 ktfmt-gradle = { id = "com.ncorti.ktfmt.gradle", version.ref = "ktfmt" }
-
 
 [bundles]
 accompanist = [
@@ -140,9 +123,7 @@ androidxCompose = ["androidx-compose-ui",
     "androidx-constraintlayout-compose"
 ]
 
-youtubedlAndroid = ["youtubedl-android-library",
-    "youtubedl-android-ffmpeg",
-    "youtubedl-android-aria2c"]
+youtubedlAndroid = ["youtubedl-android-library", "youtubedl-android-aria2c"]
 
 core = ["androidx-activity-compose",
     "android-material",

@@ -1,0 +1,32 @@
+# Seal 自用版构建
+
+目标为 Android 17（API 37）及以上。Debug 支持 arm64-v8a 和 x86_64，Release 仅支持 arm64-v8a。两个包可以共存。
+
+## 本机构建
+
+使用 Temurin 21 运行 Gradle，Android Studio 可继续使用自带的 JBR。设置 JAVA_HOME 和 ANDROID_HOME，或在 local.properties 设置 sdk.dir。需要 Android SDK 37.2、Build Tools 37.0.0、Platform Tools、NDK 28.2.13676358，以及 PATH 中的 Python 3.12+、CMake 和 Ninja。Windows 使用 python，Linux 使用 python3。
+
+本地 keystore.properties 由项目根目录的忽略规则保护，包含 storeFile、storePassword、keyAlias、keyPassword。storeFile 使用绝对路径。该文件明文保存密码，仅限本机账户读取，不要加入版本控制或分享。配置存在时，两个构建类型均使用此证书。配置缺失时只使用 Debug，Release 未签名，不能作为更新包。
+
+在项目根目录运行以下 PowerShell 命令。
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+.\gradlew.bat :app:assembleRelease :app:lintRelease
+python -B tools/check_apk.py debug app/build/outputs/apk/debug/app-debug.apk
+python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.apk
+& "$env:ANDROID_HOME/build-tools/37.0.0/apksigner.bat" verify --print-certs app/build/outputs/apk/release/app-release.apk
+& "$env:ANDROID_HOME/build-tools/37.0.0/zipalign.exe" -c -P 16 4 app/build/outputs/apk/release/app-release.apk
+```
+
+测试专用设备上可用 `:app:connectedDebugAndroidTest` 执行仪器测试。测试会生成临时媒体，启动本机回环 HTTP 服务，验证下载、合并和音视频流，结束时清理样例文件。不要在存有重要数据的设备上运行会自动移除测试包的任务。
+
+## 16 KB 内存页
+
+FFmpeg 0.18.1 的 libffmpeg.zip.so 内含五个 4 KB 对齐的 WebP 库，详见 [上游问题 365](https://github.com/yausername/youtubedl-android/issues/365)。prepareFfmpeg 在首次或 clean 后从 [WebP 官方发布目录](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz) 下载 1.6.0 源码，核对固定 SHA-256，用 NDK 构建两种 ABI 的共享库，替换本地 AAR 副本中的五个文件并附带 COPYING 和 PATENTS。不会修改 Gradle 下载缓存中的原件。
+
+该步骤需要网络。断网构建前可预先将已校验的源码包放到 app/build/webp/libwebp.tar.gz，保留 Gradle 依赖缓存并避免 clean。上游修复后，可恢复直接依赖 FFmpeg，移除 prepareFfmpeg 和重建脚本，重新运行两种 APK 检查及 16 KB 设备测试。
+
+## 更新与回退
+
+版本号由 buildSrc/src/main/kotlin/Version.kt 生成。安装前对比已装应用的包名、证书和版本号，备份设置、自定义命令、历史记录和文件。若签名冲突，保留原安装，避免卸载导致数据丢失。自用版不检测上游 Seal APK 更新，yt-dlp 更新入口保留。只有使用局域网代理或媒体服务器时才需要在网络设置中授权局域网访问。

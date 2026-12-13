@@ -1,7 +1,6 @@
 package com.junkfood.seal.ui.page.download
 
 import android.Manifest
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -87,7 +86,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.App
@@ -149,15 +147,13 @@ fun DownloadPage(
 
     var showNotificationDialog by remember { mutableStateOf(false) }
     val notificationPermission =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS) {
-                isGranted: Boolean ->
-                showNotificationDialog = false
-                if (!isGranted) {
-                    ToastUtil.makeToast(R.string.permission_denied)
-                }
+        rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS) {
+            isGranted: Boolean ->
+            showNotificationDialog = false
+            if (!isGranted) {
+                ToastUtil.makeToast(R.string.permission_denied)
             }
-        } else null
+        }
 
     val clipboardManager = LocalClipboardManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -175,34 +171,16 @@ fun DownloadPage(
         }
     }
 
-    val storagePermission =
-        rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE) {
-            b: Boolean ->
-            if (b) {
-                checkNetworkOrDownload()
-            } else {
-                ToastUtil.makeToast(R.string.permission_denied)
-            }
-        }
-
-    val checkPermissionOrDownload = {
-        if (Build.VERSION.SDK_INT > 29 || storagePermission.status == PermissionStatus.Granted) {
-            checkNetworkOrDownload()
-        } else {
-            storagePermission.launchPermissionRequest()
-        }
-    }
-
     val downloadCallback: () -> Unit = {
         view.slightHapticFeedback()
         keyboardController?.hide()
-        if (NOTIFICATION.getBoolean() && notificationPermission?.status?.isGranted == false) {
+        if (NOTIFICATION.getBoolean() && !notificationPermission.status.isGranted) {
             showNotificationDialog = true
         }
         if (CONFIGURE.getBoolean()) {
             showDownloadDialog = true
         } else {
-            checkPermissionOrDownload()
+            checkNetworkOrDownload()
         }
     }
 
@@ -212,7 +190,7 @@ fun DownloadPage(
                 showNotificationDialog = false
                 NOTIFICATION.updateBoolean(false)
             },
-            onPermissionGranted = { notificationPermission?.launchPermissionRequest() },
+            onPermissionGranted = { notificationPermission.launchPermissionRequest() },
         )
     }
 
@@ -330,7 +308,7 @@ fun DownloadPage(
             useDialog = useDialog,
             showDialog = showDownloadDialog,
             onNavigateToCookieGeneratorPage = onNavigateToCookieGeneratorPage,
-            onDownloadConfirm = { checkPermissionOrDownload() },
+            onDownloadConfirm = { checkNetworkOrDownload() },
             onDismissRequest = { showDownloadDialog = false },
         )
     }

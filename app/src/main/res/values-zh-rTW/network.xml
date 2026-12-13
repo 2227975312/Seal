@@ -1,0 +1,4 @@
+<resources>
+    <string name="local_network_access">區域網路存取</string>
+    <string name="local_network_access_desc">允許連線至區域網路內的代理及媒體伺服器。可在系統應用程式權限中管理。</string>
+</resources>

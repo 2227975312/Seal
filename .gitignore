@@ -18,6 +18,7 @@ Thumbs.db
 # --- Gradle / build output ---
 .gradle
 .kotlin
+__pycache__/
 build/
 /captures
 .externalNativeBuild

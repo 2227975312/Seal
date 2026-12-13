@@ -3,7 +3,6 @@ package com.junkfood.seal.util
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.media.MediaCodecList
-import android.os.Build
 import android.util.Log
 import android.webkit.CookieManager
 import androidx.annotation.CheckResult
@@ -776,7 +775,7 @@ object DownloadUtil {
                     if (newTitle.isNotEmpty()) {
                         addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
                     }
-                    if (Build.VERSION.SDK_INT > 23 && !sdcard)
+                    if (!sdcard)
                         addOption("-P", "temp:" + getExternalTempDir())
 
                     if (splitByChapter) {
@@ -990,13 +989,9 @@ object DownloadUtil {
             return AV1_HARDWARE_ACCELERATED.getBoolean()
         } else {
             val res =
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    false
-                } else {
-                    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-                        info.supportedTypes.any { it.equals("video/av01", ignoreCase = true) } &&
-                            info.isHardwareAccelerated
-                    }
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                    info.supportedTypes.any { it.equals("video/av01", ignoreCase = true) } &&
+                        info.isHardwareAccelerated
                 }
             AV1_HARDWARE_ACCELERATED.updateBoolean(res)
             return res

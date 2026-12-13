@@ -1,7 +1,5 @@
 package com.junkfood.seal.util
 
-import android.os.Build
-import androidx.annotation.DeprecatedSinceApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -9,8 +7,6 @@ import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.applicationScope
 import com.junkfood.seal.App.Companion.context
-import com.junkfood.seal.App.Companion.isDebugBuild
-import com.junkfood.seal.App.Companion.isFDroidBuild
 import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task
@@ -18,7 +14,6 @@ import com.junkfood.seal.ui.theme.DEFAULT_SEED_COLOR
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.kyant.monet.PaletteStyle
 import com.tencent.mmkv.MMKV
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +57,6 @@ const val SDCARD_URI = "sd_card_uri"
 const val SUBDIRECTORY_EXTRACTOR = "sub-directory"
 const val SUBDIRECTORY_PLAYLIST_TITLE = "subdirectory_playlist_title"
 const val PLAYLIST = "playlist"
-private const val LANGUAGE = "language"
 const val NOTIFICATION = "notification"
 private const val THEME_COLOR = "theme_color"
 const val PALETTE_STYLE = "palette_style"
@@ -82,8 +76,6 @@ const val ARIA2C = "aria2c"
 const val COOKIES = "cookies"
 const val USER_AGENT = "user_agent"
 const val USER_AGENT_STRING = "user_agent_string"
-const val AUTO_UPDATE = "auto_update"
-const val UPDATE_CHANNEL = "update_channel"
 const val PRIVATE_MODE = "private_mode"
 private const val DYNAMIC_COLOR = "dynamic_color"
 const val CELLULAR_DOWNLOAD = "cellular_download"
@@ -150,9 +142,6 @@ const val CONVERT_ASS = 1
 const val CONVERT_LRC = 2
 const val CONVERT_SRT = 3
 const val CONVERT_VTT = 4
-
-const val STABLE = 0
-const val PRE_RELEASE = 1
 
 const val YT_DLP_STABLE = 0
 const val YT_DLP_NIGHTLY = 1
@@ -227,14 +216,12 @@ private val IntPreferenceDefaults =
     mapOf(
         TEMPLATE_ID to 0,
         CONCURRENT to 8,
-        LANGUAGE to SYSTEM_DEFAULT,
         PALETTE_STYLE to 0,
         DARK_THEME_VALUE to DarkThemePreference.FOLLOW_SYSTEM,
         WELCOME_DIALOG to 1,
         AUDIO_CONVERSION_FORMAT to NOT_SPECIFIED,
         VIDEO_QUALITY to NOT_SPECIFIED,
         VIDEO_FORMAT to FORMAT_QUALITY,
-        UPDATE_CHANNEL to STABLE,
         SHOW_SPONSOR_MSG to 0,
         CONVERT_SUBTITLE to NOT_SPECIFIED,
         DOWNLOAD_TYPE_INITIALIZATION to USE_PREVIOUS_SELECTION,
@@ -308,28 +295,6 @@ object PreferenceUtil {
 
     fun isNetworkAvailableForDownload() =
         CELLULAR_DOWNLOAD.getBoolean() || !App.connectivityManager.isActiveNetworkMetered
-
-    fun isAutoUpdateEnabled(): Boolean {
-        return when {
-            isFDroidBuild() -> false
-            isDebugBuild() -> false
-            else -> AUTO_UPDATE.getBoolean()
-        }
-    }
-
-    @DeprecatedSinceApi(api = 33)
-    fun getLocaleFromPreference(): Locale? {
-        val languageCode = LANGUAGE.getInt()
-        return LocaleLanguageCodeMap.entries.find { it.value == languageCode }?.key
-    }
-
-    fun saveLocalePreference(locale: Locale?) {
-        if (Build.VERSION.SDK_INT >= 33) {
-            // No op
-        } else {
-            LANGUAGE.updateInt(LocaleLanguageCodeMap[locale] ?: SYSTEM_DEFAULT)
-        }
-    }
 
     fun getConcurrentFragments(level: Int = CONCURRENT.getInt()): Float {
         return when (level) {
