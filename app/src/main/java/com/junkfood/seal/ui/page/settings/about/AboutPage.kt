@@ -1,5 +1,6 @@
 package com.junkfood.seal.ui.page.settings.about
 
+import com.junkfood.seal.ui.common.copyPlainText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,12 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.packageInfo
 import com.junkfood.seal.R
@@ -56,7 +56,7 @@ fun AboutPage(
             canScroll = { true },
         )
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val info = App.getVersionReport()
     val versionName = packageInfo.versionName
 
@@ -143,13 +143,13 @@ fun AboutPage(
                         description = versionName,
                         icon = Icons.Outlined.Info,
                     ) {
-                        clipboardManager.setText(AnnotatedString(info))
+                        clipboardManager.copyPlainText(info)
                         ToastUtil.makeToast(R.string.info_copied)
                     }
                 }
                 item {
                     PreferenceItem(title = "Package name", description = context.packageName) {
-                        clipboardManager.setText(AnnotatedString(context.packageName))
+                        clipboardManager.copyPlainText(context.packageName)
                         ToastUtil.makeToast(R.string.info_copied)
                     }
                 }

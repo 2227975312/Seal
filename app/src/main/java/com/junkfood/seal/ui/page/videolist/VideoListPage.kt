@@ -1,5 +1,8 @@
 package com.junkfood.seal.ui.page.videolist
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.copyPlainText
+import com.junkfood.seal.ui.common.readPlainText
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,14 +29,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,7 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -75,7 +76,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -155,11 +155,11 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
     val softKeyboardController = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
 
     val fileSizeMap by
         viewModel.fileSizeMapFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val sheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden)
+    val sheetState = rememberSealSheetState()
     val hostState = remember { SnackbarHostState() }
 
     var currentVideoInfo by remember { mutableStateOf(DownloadedVideoInfo()) }
@@ -501,11 +501,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                                 onShowContextMenu = {
                                     view.slightHapticFeedback()
                                     currentVideoInfo = info
-                                    scope.launch {
-                                        showBottomSheet = true
-                                        delay(50)
-                                        sheetState.show()
-                                    }
+                                    showBottomSheet = true
                                 },
                             )
                         }
@@ -609,7 +605,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
             destination ->
             list.backupToString(type).let {
                 when (destination) {
-                    Clipboard -> clipboardManager.setText(AnnotatedString(it))
+                    Clipboard -> clipboardManager.copyPlainText(it)
                     File -> {
                         backupString = it
                         exportLauncher.launch(
@@ -638,7 +634,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
             scope.launch {
                 when (destination) {
                     Clipboard -> {
-                        clipboardManager.getText()?.text?.let { str ->
+                        clipboardManager.readPlainText()?.let { str ->
                             viewModel.importBackupFromText(str) {
                                 viewModel.showImportedSnackbar(hostState, context, it)
                             }

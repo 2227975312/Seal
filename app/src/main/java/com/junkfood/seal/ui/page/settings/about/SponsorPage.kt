@@ -1,5 +1,7 @@
 package com.junkfood.seal.ui.page.settings.about
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.copyPlainText
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +40,6 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,11 +55,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -102,7 +101,7 @@ fun SponsorsPage(onNavigateBack: () -> Unit) {
     val sponsorList = remember { mutableStateListOf<SponsorShip>() }
     val backerList = remember { mutableStateListOf<SponsorShip>() }
     val supporterList = remember { mutableStateListOf<SponsorShip>() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberSealSheetState()
     var viewingSponsorShip by remember {
         mutableStateOf(SponsorShip(sponsorEntity = SponsorEntity("login")))
     }
@@ -400,7 +399,7 @@ fun SponsorDialogContent(
 @Composable
 private fun LinkItem(modifier: Modifier = Modifier, icon: ImageVector, link: String) {
     val uriHandler = LocalUriHandler.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val linkCopiedText = stringResource(id = R.string.link_copied)
     Row(
         modifier =
@@ -410,7 +409,7 @@ private fun LinkItem(modifier: Modifier = Modifier, icon: ImageVector, link: Str
                     uriHandler
                         .runCatching { openUri(link) }
                         .onFailure {
-                            clipboardManager.setText(AnnotatedString(link))
+                            clipboardManager.copyPlainText(link)
                             ToastUtil.makeToast(linkCopiedText)
                         }
                 }
@@ -474,14 +473,7 @@ private fun SponsorDialogContentPreview() {
 @Composable
 private fun SponsorDialogPreview() {
     val sheetState =
-        with(LocalDensity.current) {
-            SheetState(
-                initialValue = SheetValue.Expanded,
-                skipPartiallyExpanded = true,
-                velocityThreshold = { 56.dp.toPx() },
-                positionalThreshold = { 125.dp.toPx() },
-            )
-        }
+        rememberSealSheetState(initialValue = SheetValue.Expanded)
 
     val sponsorShip =
         SponsorShip(

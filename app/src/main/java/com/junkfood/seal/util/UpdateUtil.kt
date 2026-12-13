@@ -2,6 +2,7 @@ package com.junkfood.seal.util
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getInt
@@ -291,9 +292,7 @@ object UpdateUtil {
     private fun writeYtdlpPref(key: String, value: String) {
         context
             .getSharedPreferences(YTDLP_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(key, value)
-            .apply()
+            .edit { putString(key, value) }
     }
 
     @Serializable

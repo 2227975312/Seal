@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
-import androidx.activity.compose.BackHandler
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.copyPlainText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -33,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.DownloadDone
@@ -54,6 +54,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,11 +78,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +96,6 @@ import com.junkfood.seal.ui.component.ButtonChip
 import com.junkfood.seal.ui.component.DrawerSheetSubtitle
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.SealModalBottomSheet
-import com.junkfood.seal.ui.component.SealModalBottomSheetM2Variant
 import com.junkfood.seal.ui.component.SingleChoiceChip
 import com.junkfood.seal.ui.component.SingleChoiceSegmentedButton
 import com.junkfood.seal.ui.component.VideoFilterChip
@@ -279,7 +277,7 @@ fun DownloadDialog(
 @Composable
 private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost: (Action) -> Unit) {
     val view = LocalView.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val url =
         state.action.run {
             when (this) {
@@ -319,11 +317,7 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             Button(
                 onClick = {
                     view.longPressHapticFeedback()
-                    clipboardManager.setText(
-                        AnnotatedString(
-                            App.getVersionReport() + "\nURL: ${url}\n${state.throwable.message}"
-                        )
-                    )
+                    clipboardManager.copyPlainText(App.getVersionReport() + "\nURL: ${url}\n${state.throwable.message}")
                     ToastUtil.makeToast(R.string.error_copied)
                 }
             ) {
@@ -426,14 +420,7 @@ private fun ErrorPreview() {
     SealModalBottomSheet(
         onDismissRequest = {},
         sheetState =
-            with(LocalDensity.current) {
-                SheetState(
-                    initialValue = SheetValue.Expanded,
-                    skipPartiallyExpanded = true,
-                    velocityThreshold = { 56.dp.toPx() },
-                    positionalThreshold = { 125.dp.toPx() },
-                )
-            },
+            rememberSealSheetState(initialValue = SheetValue.Expanded),
     ) {
         ErrorPage(
             state =
@@ -451,23 +438,25 @@ private fun ErrorPreview() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormatPage(
     modifier: Modifier = Modifier,
     state: SelectionState.FormatSelection,
     onDismissRequest: () -> Unit,
 ) {
-    val sheetState =
-        androidx.compose.material.rememberModalBottomSheetState(
-            initialValue = ModalBottomSheetValue.Hidden,
-            skipHalfExpanded = true,
-        )
+    val sheetState = rememberSealSheetState()
 
-    LaunchedEffect(state) { sheetState.show() }
     val scope = rememberCoroutineScope()
-    BackHandler { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } }
 
-    SealModalBottomSheetM2Variant(sheetState = sheetState, sheetGesturesEnabled = false) {
+    ModalBottomSheet(
+        sheetState = sheetState,
+        sheetGesturesEnabled = false,
+        onDismissRequest = onDismissRequest,
+        dragHandle = null,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        shape = androidx.compose.ui.graphics.RectangleShape,
+    ) {
         FormatPage(
             modifier = modifier,
             videoInfo = state.info,
@@ -486,14 +475,7 @@ private fun ConfigurePagePreview() {
     SealTheme() {
         SealModalBottomSheet(
             sheetState =
-                with(LocalDensity.current) {
-                    SheetState(
-                        initialValue = SheetValue.Expanded,
-                        skipPartiallyExpanded = true,
-                        velocityThreshold = { 56.dp.toPx() },
-                        positionalThreshold = { 125.dp.toPx() },
-                    )
-                },
+                rememberSealSheetState(initialValue = SheetValue.Expanded),
             onDismissRequest = {},
             contentPadding = PaddingValues(),
         ) {

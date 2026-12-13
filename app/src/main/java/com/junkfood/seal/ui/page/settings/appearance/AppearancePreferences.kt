@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.settings.appearance
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.google.accompanist.pager.HorizontalPagerIndicator
 import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.R
 import com.junkfood.seal.download.Task
@@ -134,7 +134,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                 val pagerState =
                     rememberPagerState(
                         initialPage =
-                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME) pageCount
+                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME) pageCount - 1
                             else
                                 ColorList.indexOf(Color(LocalSeedColor.current)).run {
                                     if (this == -1) 0 else this
@@ -181,18 +181,19 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                     }
                 }
 
-                HorizontalPagerIndicator(
-                    pagerState = pagerState,
-                    pageCount = pageCount,
-                    modifier =
-                        Modifier.clearAndSetSemantics {}
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 12.dp),
-                    activeColor = MaterialTheme.colorScheme.primary,
-                    inactiveColor = MaterialTheme.colorScheme.outlineVariant,
-                    indicatorHeight = 6.dp,
-                    indicatorWidth = 6.dp,
-                )
+                Row(
+                    modifier = Modifier.clearAndSetSemantics {}
+                        .align(Alignment.CenterHorizontally)
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(pageCount) { page ->
+                        val color = if (pagerState.currentPage == page)
+                            MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant
+                        Box(Modifier.size(6.dp).background(color, CircleShape))
+                    }
+                }
                 if (DynamicColors.isDynamicColorAvailable()) {
                     PreferenceSwitch(
                         title = stringResource(id = R.string.dynamic_color),

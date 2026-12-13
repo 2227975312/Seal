@@ -1,7 +1,6 @@
 [versions]
-accompanist = "0.36.0"
 androidGradlePlugin = "9.5.3"
-androidxComposeBom = "2026.09.00"
+androidxComposeBom = "2026.12.00"
 androidxCore = "1.19.1"
 androidMaterial = "1.14.0"
 androidxAppCompat = "1.8.0"
@@ -14,14 +13,14 @@ androidxNavigation = "2.10.2"
 androidxEspresso = "3.7.0"
 androidxTestExt = "1.3.0"
 
-coil = "2.7.0"
+coil = "3.7.0"
 
 junit4 = "4.13.2"
 
-kotlin = "2.3.21"
+kotlin = "2.5.0"
 
 coroutines = "1.11.0"
-serialization = "1.11.0"
+serialization = "1.13.0"
 okhttp = "5.5.1"
 
 room = "2.8.5"
@@ -45,18 +44,12 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 
 androidx-lifecycle-runtimeCompose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
 
-accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version = "0.37.3" }
-accompanist-webview = { group = "com.google.accompanist", name = "accompanist-webview", version.ref = "accompanist" }
-accompanist-pager-indicators = { group = "com.google.accompanist", name = "accompanist-pager-indicators", version.ref = "accompanist" }
-
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-material-iconsExtended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
-
-androidx-compose-material = { group = "androidx.compose.material", name = "material" }
 
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material3-windowSizeClass = { group = "androidx.compose.material3", name = "material3-window-size-class" }
@@ -76,7 +69,8 @@ androidx-test-ext = { group = "androidx.test.ext", name = "junit-ktx", version.r
 
 androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "androidxEspresso" }
 
-coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
 
@@ -106,11 +100,6 @@ room = { id = "androidx.room", version.ref = "room" }
 ktfmt-gradle = { id = "com.ncorti.ktfmt.gradle", version.ref = "ktfmt" }
 
 [bundles]
-accompanist = [
-    "accompanist-permissions",
-    "accompanist-webview",
-    "accompanist-pager-indicators",
-]
 
 androidxCompose = ["androidx-compose-ui",
     "androidx-compose-ui-tooling-preview",

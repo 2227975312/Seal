@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.command
 
-import androidx.activity.compose.BackHandler
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.readPlainText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Cancel
@@ -48,7 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,14 +72,13 @@ import com.junkfood.seal.ui.component.OutlinedButtonChip
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.PasteFromClipBoardButton
 import com.junkfood.seal.ui.component.SealDialog
-import com.junkfood.seal.ui.component.SealModalBottomSheetM2
+import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.TaskStatus
 import com.junkfood.seal.ui.page.settings.command.CommandTemplateDialog
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.TEMPLATE_ID
 import com.junkfood.seal.util.matchUrlFromString
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -90,11 +89,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showBottomSheet by remember { mutableStateOf(false) }
-    val sheetState =
-        androidx.compose.material.rememberModalBottomSheetState(
-            skipHalfExpanded = true,
-            initialValue = ModalBottomSheetValue.Hidden,
-        )
+    val sheetState = rememberSealSheetState()
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -114,11 +109,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    scope.launch {
-                        showBottomSheet = true
-                        delay(50)
-                        sheetState.show()
-                    }
+                    showBottomSheet = true
                 },
                 modifier = Modifier.padding(vertical = 18.dp, horizontal = 6.dp),
             ) {
@@ -126,7 +117,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
             }
         },
     ) { paddings ->
-        val clipboardManager = LocalClipboardManager.current
+        val clipboardManager = LocalClipboard.current.nativeClipboard
         LazyColumn(
             modifier = Modifier.padding(paddings),
             contentPadding = PaddingValues(24.dp),
@@ -161,13 +152,13 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         scope.launch { sheetState.hide() }.invokeOnCompletion { showBottomSheet = false }
     }
 
-    BackHandler(showBottomSheet) { onDismissRequest() }
 
     if (showBottomSheet)
-        SealModalBottomSheetM2(
+        SealModalBottomSheet(
             sheetState = sheetState,
-            sheetContent = {
-                val clipboardManager = LocalClipboardManager.current
+            onDismissRequest = { showBottomSheet = false },
+            content = {
+                val clipboardManager = LocalClipboard.current.nativeClipboard
 
                 var showTemplateSelectionDialog by remember { mutableStateOf(false) }
                 var showTemplateCreatorDialog by remember { mutableStateOf(false) }
@@ -185,8 +176,8 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
                 var url by remember { mutableStateOf("") }
 
                 LaunchedEffect(sheetState.targetValue) {
-                    if (sheetState.targetValue == ModalBottomSheetValue.Expanded)
-                        url = matchUrlFromString(clipboardManager.getText()?.text.toString(), true)
+                    if (sheetState.targetValue == androidx.compose.material3.SheetValue.Expanded)
+                        url = matchUrlFromString(clipboardManager.readPlainText().orEmpty(), true)
                 }
 
                 Column(Modifier.fillMaxWidth()) {

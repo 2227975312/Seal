@@ -65,11 +65,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.App
 import com.junkfood.seal.R
+import com.junkfood.seal.ui.common.rememberRuntimePermission
 import com.junkfood.seal.ui.common.booleanState
 import com.junkfood.seal.ui.component.BackButton
 import com.junkfood.seal.ui.component.ConfirmButton
@@ -106,7 +104,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: () -> Unit) {
     val context = LocalContext.current
@@ -128,15 +126,12 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
     var isPrivateModeEnabled by remember { mutableStateOf(PRIVATE_MODE.getBoolean()) }
 
     var isPreviewDisabled by remember { mutableStateOf(DISABLE_PREVIEW.getBoolean()) }
-    var isNotificationPermissionGranted by remember {
-        mutableStateOf(NotificationUtil.areNotificationsEnabled())
-    }
-
     val notificationPermission =
-        rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS) { status ->
+        rememberRuntimePermission(permission = Manifest.permission.POST_NOTIFICATIONS) { status ->
             if (!status) ToastUtil.makeToast(R.string.permission_denied)
-            else isNotificationPermissionGranted = true
         }
+    val isNotificationPermissionGranted =
+        notificationPermission.isGranted && NotificationUtil.areNotificationsEnabled()
 
     var useDownloadArchive by DOWNLOAD_ARCHIVE.booleanState
     var showClearArchiveDialog by remember { mutableStateOf(false) }
@@ -242,7 +237,7 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
                             else Icons.Outlined.NotificationsActive,
                         isChecked = downloadNotification && isNotificationPermissionGranted,
                         onClick = {
-                            if (notificationPermission.status is PermissionStatus.Denied) {
+                            if (!notificationPermission.isGranted) {
                                 showNotificationDialog = true
                             } else if (isNotificationPermissionGranted) {
                                 if (downloadNotification) NotificationUtil.cancelAllNotifications()
@@ -409,7 +404,7 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
         NotificationPermissionDialog(
             onDismissRequest = { showNotificationDialog = false },
             onPermissionGranted = {
-                notificationPermission.launchPermissionRequest()
+                notificationPermission.request()
                 NOTIFICATION.updateBoolean(true)
                 downloadNotification = true
                 showNotificationDialog = false

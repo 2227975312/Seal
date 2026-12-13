@@ -1,7 +1,13 @@
 package com.junkfood.seal.ui.page.settings.network
 
 import android.annotation.SuppressLint
-import android.util.Log
+import android.webkit.WebChromeClient
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -22,16 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.accompanist.web.AccompanistWebChromeClient
-import com.google.accompanist.web.AccompanistWebViewClient
-import com.google.accompanist.web.WebView
-import com.google.accompanist.web.rememberWebViewState
-import com.google.android.material.R
+import com.junkfood.seal.R
 import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.USER_AGENT_STRING
 import com.junkfood.seal.util.connectWithDelimiter
-
-private const val TAG = "WebViewPage"
 
 data class Cookie(
     val domain: String = "",
@@ -80,69 +80,71 @@ private fun makeCookie(url: String, cookieString: String): Cookie {
 fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit) {
 
     val state by cookiesViewModel.stateFlow.collectAsStateWithLifecycle()
-    Log.d(TAG, state.editingCookieProfile.url)
 
     val cookieManager = CookieManager.getInstance()
-    val cookieSet = remember { mutableSetOf<Cookie>() }
     val websiteUrl = state.editingCookieProfile.url
-    val webViewState = rememberWebViewState(websiteUrl)
+    var browser by remember { mutableStateOf<WebView?>(null) }
+    var title by remember(websiteUrl) { mutableStateOf("") }
+    BackHandler {
+        val view = browser
+        if (view != null && view.canGoBack()) view.goBack() else onDismissRequest()
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(webViewState.pageTitle.toString(), maxLines = 1) },
+                title = { Text(title, maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = { onDismissRequest() }) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            stringResource(id = androidx.appcompat.R.string.abc_action_mode_done),
+                            stringResource(id = R.string.close),
                         )
                     }
                 },
                 actions = {
                     TextButton(onClick = onDismissRequest) {
-                        Text(text = stringResource(id = androidx.appcompat.R.string.abc_action_mode_done))
+                        Text(text = stringResource(id = R.string.close))
                     }
                 },
             )
         },
     ) { paddingValues ->
-        val webViewClient = remember {
-            object : AccompanistWebViewClient() {
-                override fun onPageFinished(view: WebView, url: String?) {
-                    super.onPageFinished(view, url)
-                    if (url.isNullOrEmpty()) return
-                }
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                ): Boolean {
-                    return if (request?.url?.scheme?.contains("http") == true)
-                        super.shouldOverrideUrlLoading(view, request)
-                    else true
-                }
-            }
-        }
-        val webViewChromeClient = remember { object : AccompanistWebChromeClient() {} }
-        WebView(
-            state = webViewState,
-            client = webViewClient,
-            chromeClient = webViewChromeClient,
-            modifier = Modifier.padding(paddingValues).fillMaxSize(),
-            captureBackPresses = true,
-            factory = { context ->
-                WebView(context).apply {
-                    settings.run {
-                        javaScriptCanOpenWindowsAutomatically = true
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        USER_AGENT_STRING.updateString(userAgentString)
+        key(websiteUrl) {
+            AndroidView(
+                modifier = Modifier.padding(paddingValues).fillMaxSize(),
+                factory = { context ->
+                    WebView(context).apply {
+                        browser = this
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView,
+                                request: WebResourceRequest,
+                            ) = request.url.scheme !in listOf("https", "http")
+                        }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onReceivedTitle(view: WebView, newTitle: String?) {
+                                title = newTitle.orEmpty()
+                            }
+                        }
+                        settings.run {
+                            javaScriptCanOpenWindowsAutomatically = true
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            USER_AGENT_STRING.updateString(userAgentString)
+                        }
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+                        loadUrl(websiteUrl)
                     }
-                    cookieManager.setAcceptThirdPartyCookies(this, true)
-                }
-            },
-        )
+                },
+                onRelease = { view ->
+                    if (browser === view) browser = null
+                    view.stopLoading()
+                    cookieManager.flush()
+                    view.destroy()
+                },
+            )
+        }
     }
 }

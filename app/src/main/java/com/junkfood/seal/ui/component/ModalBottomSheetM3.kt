@@ -14,26 +14,33 @@ import androidx.compose.material3.ModalBottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberSealSheetState(
+    initialValue: SheetValue = SheetValue.Hidden,
+    allowPartial: Boolean = false,
+): SheetState {
+    val values = if (allowPartial) {
+        setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+    } else {
+        setOf(SheetValue.Hidden, SheetValue.Expanded)
+    }
+    return rememberBottomSheetState(initialValue = initialValue, enabledValues = values)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SealModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState =
-        with(LocalDensity.current) {
-            SheetState(
-                initialValue = SheetValue.Expanded,
-                skipPartiallyExpanded = true,
-                velocityThreshold = { 56.dp.toPx() },
-                positionalThreshold = { 125.dp.toPx() },
-            )
-        },
+        rememberSealSheetState(initialValue = SheetValue.Expanded),
     onDismissRequest: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(horizontal = 28.dp),
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,

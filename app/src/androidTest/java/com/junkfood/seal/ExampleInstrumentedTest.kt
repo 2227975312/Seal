@@ -1,18 +1,26 @@
 package com.junkfood.seal
 
+import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.SingletonImageLoader
+import coil3.decode.DataSource
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import com.tencent.mmkv.MMKV
 import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketException
 import java.nio.file.Files
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,7 +85,7 @@ class ExampleInstrumentedTest {
             val result = File(dir, "merged.mp4")
             runTool("ffmpeg", "-f", "lavfi", "-i", "color=s=64x64:d=1", "-c:v", "mpeg4", video.path)
             runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", audio.path)
-            serveVideo(video.readBytes()) { url ->
+            serveMedia(video.readBytes(), "video/mp4", "sample.mp4") { url ->
                 val request = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
                     addOption("--retries", 0)
@@ -96,7 +104,26 @@ class ExampleInstrumentedTest {
         }
     }
 
-    private fun serveVideo(bytes: ByteArray, download: (String) -> Unit) {
+    @Test(timeout = 30000)
+    fun thumbnailFetchAndOfflineCache() {
+        val loader = SingletonImageLoader.get(appContext)
+        val png = ByteArrayOutputStream()
+        Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            .compress(Bitmap.CompressFormat.PNG, 100, png)
+        lateinit var request: ImageRequest
+        serveMedia(png.toByteArray(), "image/png", "cover.png") { url ->
+            request = ImageRequest.Builder(appContext).data(url).size(8, 8).build()
+            val image = runBlocking { loader.execute(request) }
+            if (image is ErrorResult) throw image.throwable
+            assertTrue(image is SuccessResult)
+        }
+        val offline = runBlocking { loader.execute(request) } as SuccessResult
+        assertEquals(DataSource.MEMORY_CACHE, offline.dataSource)
+        val missing = request.newBuilder().data(File(appContext.cacheDir, "missing-cover.png")).build()
+        assertTrue(runBlocking { loader.execute(missing) } is ErrorResult)
+    }
+
+    private fun serveMedia(bytes: ByteArray, type: String, path: String, download: (String) -> Unit) {
         val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
         val worker = thread(isDaemon = true) {
             while (!server.isClosed) {
@@ -106,7 +133,7 @@ class ExampleInstrumentedTest {
                         val reader = socket.getInputStream().bufferedReader()
                         val head = reader.readLine()?.startsWith("HEAD ") == true
                         while (!reader.readLine().isNullOrEmpty()) {}
-                        val header = "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\n" +
+                        val header = "HTTP/1.1 200 OK\r\nContent-Type: $type\r\n" +
                             "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
                         val out = socket.getOutputStream()
                         out.write(header.toByteArray())
@@ -118,7 +145,7 @@ class ExampleInstrumentedTest {
             }
         }
         try {
-            download("http://127.0.0.1:${server.localPort}/sample.mp4")
+            download("http://127.0.0.1:${server.localPort}/$path")
         } finally {
             server.close()
             worker.join(6000)

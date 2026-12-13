@@ -30,10 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.R
+import com.junkfood.seal.ui.common.rememberRuntimePermission
 import com.junkfood.seal.ui.common.booleanState
 import com.junkfood.seal.ui.component.BackButton
 import com.junkfood.seal.ui.component.PreferenceInfo
@@ -52,11 +50,11 @@ import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateValue
 import com.junkfood.seal.util.RATE_LIMIT
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateBack: () -> Unit) {
     val context = LocalContext.current
-    val lan = rememberPermissionState(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    val lan = rememberRuntimePermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
     var requested by remember { mutableStateOf(false) }
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -159,9 +157,9 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
                         title = stringResource(R.string.local_network_access),
                         description = stringResource(R.string.local_network_access_desc),
                         icon = Icons.Outlined.SettingsEthernet,
-                        isChecked = lan.status.isGranted,
+                        isChecked = lan.isGranted,
                         onClick = {
-                            if (lan.status.isGranted || requested) {
+                            if (lan.isGranted || requested) {
                                 context.startActivity(
                                     Intent(
                                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -170,7 +168,7 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
                                 )
                             } else {
                                 requested = true
-                                lan.launchPermissionRequest()
+                                lan.request()
                             }
                         },
                     )

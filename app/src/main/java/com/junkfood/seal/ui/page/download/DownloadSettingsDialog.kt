@@ -1,5 +1,6 @@
 package com.junkfood.seal.ui.page.download
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -479,7 +479,7 @@ fun DownloadSettingDialog(
         }
 
         if (!useDialog) {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val sheetState = rememberSealSheetState()
             val onSheetDismiss: () -> Unit = {
                 scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
             }

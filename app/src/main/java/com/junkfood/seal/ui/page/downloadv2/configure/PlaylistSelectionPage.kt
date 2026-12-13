@@ -1,6 +1,6 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
-import androidx.activity.compose.BackHandler
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +32,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -59,7 +57,6 @@ import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.component.PlaylistItem
 import com.junkfood.seal.ui.component.SealModalBottomSheet
-import com.junkfood.seal.ui.component.SealModalBottomSheetM2Variant
 import com.junkfood.seal.ui.page.download.PlaylistSelectionDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SelectionState
 import com.junkfood.seal.ui.page.settings.format.AudioQuickSettingsDialog
@@ -95,25 +92,26 @@ fun PlaylistSelectionPage(
 
     var taskList by remember { mutableStateOf(emptyList<TaskFactory.TaskWithState>()) }
 
-    val sheetState =
-        androidx.compose.material.rememberModalBottomSheetState(
-            initialValue = ModalBottomSheetValue.Hidden,
-            skipHalfExpanded = true,
-        )
+    val sheetState = rememberSealSheetState()
 
-    LaunchedEffect(state) { sheetState.show() }
     val scope = rememberCoroutineScope()
     val onBack: () -> Unit = {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
     }
 
-    BackHandler(onBack = onBack)
 
     var showConfigurationSheet by remember { mutableStateOf(false) }
 
-    val configureSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val configureSheetState = rememberSealSheetState()
 
-    SealModalBottomSheetM2Variant(sheetState = sheetState, sheetGesturesEnabled = false) {
+    ModalBottomSheet(
+        sheetState = sheetState,
+        sheetGesturesEnabled = false,
+        onDismissRequest = onDismissRequest,
+        dragHandle = null,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        shape = androidx.compose.ui.graphics.RectangleShape,
+    ) {
         PlaylistSelectionPageImpl(result = state.result, onDismissRequest = onBack) {
             taskList = it
             showConfigurationSheet = true

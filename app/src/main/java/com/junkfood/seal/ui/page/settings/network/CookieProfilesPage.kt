@@ -60,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -117,7 +116,6 @@ fun CookieProfilePage(
     val scope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val state by cookiesViewModel.stateFlow.collectAsStateWithLifecycle()
     var showClearCookieDialog by remember { mutableStateOf(false) }
     var isCookieEnabled by remember { mutableStateOf(COOKIES.getBoolean()) }
@@ -426,7 +424,7 @@ fun CookiesQuickSettingsDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             ConfirmButton(
-                text = stringResource(id = androidx.appcompat.R.string.abc_action_mode_done)
+                text = stringResource(id = R.string.confirm)
             ) {
                 onDismissRequest()
                 onConfirm()

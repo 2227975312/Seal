@@ -1,5 +1,7 @@
 package com.junkfood.seal.ui.page.downloadv2
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.copyPlainText
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.AnimationState
@@ -48,7 +50,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -70,7 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
@@ -80,7 +81,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -205,7 +205,7 @@ fun DownloadPageV2(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val uriHandler = LocalUriHandler.current
 
     DownloadPageImplV2(
@@ -223,13 +223,11 @@ fun DownloadPageV2(
             UiAction.Delete -> downloader.remove(task)
             UiAction.Resume -> downloader.restart(task)
             is UiAction.CopyErrorReport -> {
-                clipboardManager.setText(
-                    AnnotatedString(getErrorReport(action.throwable, task.url))
-                )
+                clipboardManager.copyPlainText(getErrorReport(action.throwable, task.url))
                 context.makeToast(R.string.error_copied)
             }
             UiAction.CopyVideoURL -> {
-                clipboardManager.setText(AnnotatedString(task.url))
+                clipboardManager.copyPlainText(task.url)
                 context.makeToast(R.string.link_copied)
             }
             is UiAction.OpenFile -> {
@@ -261,7 +259,7 @@ fun DownloadPageV2(
     val selectionState = dialogViewModel.selectionStateFlow.collectAsStateWithLifecycle().value
 
     var showDialog by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberSealSheetState()
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
@@ -331,7 +329,7 @@ fun DownloadPageImplV2(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberSealSheetState(allowPartial = true)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
     val view = LocalView.current
 

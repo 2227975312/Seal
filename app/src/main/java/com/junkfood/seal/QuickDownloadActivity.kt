@@ -1,14 +1,14 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
+import androidx.core.graphics.drawable.toDrawable
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +72,7 @@ class QuickDownloadActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         window.run {
-            setBackgroundDrawable(ColorDrawable(0))
+            setBackgroundDrawable(0.toDrawable())
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -97,7 +97,7 @@ class QuickDownloadActivity : ComponentActivity() {
 
                     val state = viewModel.sheetStateFlow.collectAsStateWithLifecycle().value
 
-                    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    val sheetState = rememberSealSheetState()
 
                     val selectionState =
                         viewModel.selectionStateFlow.collectAsStateWithLifecycle().value

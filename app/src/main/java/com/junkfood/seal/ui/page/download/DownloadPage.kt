@@ -1,5 +1,8 @@
 package com.junkfood.seal.ui.page.download
 
+import com.junkfood.seal.ui.component.rememberSealSheetState
+import com.junkfood.seal.ui.common.copyPlainText
+import com.junkfood.seal.ui.common.readPlainText
 import android.Manifest
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -57,7 +60,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -73,11 +75,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -85,12 +86,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.junkfood.seal.App
 import com.junkfood.seal.Downloader
 import com.junkfood.seal.R
+import com.junkfood.seal.ui.common.rememberRuntimePermission
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
@@ -122,7 +121,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadPage(
     navigateToSettings: () -> Unit = {},
@@ -147,7 +146,7 @@ fun DownloadPage(
 
     var showNotificationDialog by remember { mutableStateOf(false) }
     val notificationPermission =
-        rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS) {
+        rememberRuntimePermission(permission = Manifest.permission.POST_NOTIFICATIONS) {
             isGranted: Boolean ->
             showNotificationDialog = false
             if (!isGranted) {
@@ -155,7 +154,7 @@ fun DownloadPage(
             }
         }
 
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val keyboardController = LocalSoftwareKeyboardController.current
     val useDialog = LocalWindowWidthState.current != WindowWidthSizeClass.Compact
     val view = LocalView.current
@@ -174,7 +173,7 @@ fun DownloadPage(
     val downloadCallback: () -> Unit = {
         view.slightHapticFeedback()
         keyboardController?.hide()
-        if (NOTIFICATION.getBoolean() && !notificationPermission.status.isGranted) {
+        if (NOTIFICATION.getBoolean() && !notificationPermission.isGranted) {
             showNotificationDialog = true
         }
         if (CONFIGURE.getBoolean()) {
@@ -190,7 +189,7 @@ fun DownloadPage(
                 showNotificationDialog = false
                 NOTIFICATION.updateBoolean(false)
             },
-            onPermissionGranted = { notificationPermission.launchPermissionRequest() },
+            onPermissionGranted = { notificationPermission.request() },
         )
     }
 
@@ -248,7 +247,7 @@ fun DownloadPage(
             showDownloadProgress = taskState.taskId.isNotEmpty(),
             pasteCallback = {
                 matchUrlFromClipboard(
-                        string = clipboardManager.getText().toString(),
+                        string = clipboardManager.readPlainText().orEmpty(),
                         isMatchingMultiLink = CUSTOM_COMMAND.getBoolean(),
                     )
                     .let { homePageViewModel.updateUrl(it) }
@@ -275,7 +274,7 @@ fun DownloadPage(
         val selectionState = dialogViewModel.selectionStateFlow.collectAsStateWithLifecycle().value
 
         var showDialog by remember { mutableStateOf(false) }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberSealSheetState()
 
         LaunchedEffect(sheetValue) {
             if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
@@ -337,7 +336,7 @@ fun DownloadPageImpl(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
 
     val showCancelButton =
         downloaderState is Downloader.State.DownloadingPlaylist ||
@@ -505,11 +504,9 @@ fun DownloadPageImpl(
                 AnimatedVisibility(visible = errorState != Downloader.ErrorState.None) {
                     ErrorMessage(title = errorState.title, errorReport = errorState.report) {
                         view.longPressHapticFeedback()
-                        clipboardManager.setText(
-                            AnnotatedString(
-                                App.getVersionReport() +
-                                    "\nURL: ${errorState.url}\n${errorState.report}"
-                            )
+                        clipboardManager.copyPlainText(
+                            App.getVersionReport() +
+                                "\nURL: ${errorState.url}\n${errorState.report}"
                         )
                         ToastUtil.makeToast(R.string.error_copied)
                     }

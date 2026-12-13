@@ -1,5 +1,7 @@
 package com.junkfood.seal.ui.page.settings.command
 
+import com.junkfood.seal.ui.common.copyPlainText
+import com.junkfood.seal.ui.common.readPlainText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -52,7 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -60,7 +62,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,7 +102,7 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
     val scope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     val view = LocalView.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current.nativeClipboard
     val resources = LocalResources.current
     var showHelpDialog by remember { mutableStateOf(false) }
 
@@ -178,9 +179,7 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                             )
                                         }
                                         scope.launch {
-                                            clipboardManager.setText(
-                                                AnnotatedString(BackupUtil.exportTemplatesToJson())
-                                            )
+                                            clipboardManager.copyPlainText(BackupUtil.exportTemplatesToJson())
                                             expanded = false
                                         }
                                     },
@@ -191,7 +190,7 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                     onClick = {
                                         scope.launch {
                                             expanded = false
-                                            clipboardManager.getText()?.text?.let {
+                                            clipboardManager.readPlainText()?.let {
                                                 if (it.isNotEmpty()) {
                                                     val res =
                                                         DatabaseUtil.importTemplatesFromJson(it)
@@ -268,12 +267,10 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                     )
                                 }
                                 scope.launch {
-                                    clipboardManager.setText(
-                                        AnnotatedString(
-                                            BackupUtil.exportTemplatesToJson(
-                                                templates = selectedTemplates,
-                                                shortcuts = emptyList(),
-                                            )
+                                    clipboardManager.copyPlainText(
+                                        BackupUtil.exportTemplatesToJson(
+                                            templates = selectedTemplates,
+                                            shortcuts = emptyList(),
                                         )
                                     )
                                 }

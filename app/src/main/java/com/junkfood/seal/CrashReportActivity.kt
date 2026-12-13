@@ -1,5 +1,6 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.ui.common.copyPlainText
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,9 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,9 +42,9 @@ class CrashReportActivity : ComponentActivity() {
                     darkTheme = LocalDarkTheme.current.isDarkTheme(),
                     isHighContrastModeEnabled = LocalDarkTheme.current.isHighContrastModeEnabled,
                 ) {
-                    val clipboardManager = LocalClipboardManager.current
+                    val clipboardManager = LocalClipboard.current.nativeClipboard
                     CrashReportPage(errorMessage = errorMessage) {
-                        clipboardManager.setText(AnnotatedString(errorMessage))
+                        clipboardManager.copyPlainText(errorMessage)
                         this.finishAffinity()
                     }
                 }

@@ -1,13 +1,13 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.ui.common.copyPlainText
 import android.app.PendingIntent
 import android.util.Log
 import androidx.annotation.CheckResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.platform.ClipboardManager
+import android.content.ClipboardManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import com.junkfood.seal.App.Companion.applicationScope
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.App.Companion.startService
@@ -110,7 +110,7 @@ object Downloader {
         }
 
         fun onCopyLog(clipboardManager: ClipboardManager) {
-            clipboardManager.setText(AnnotatedString(output))
+            clipboardManager.copyPlainText(output)
         }
 
         fun onRestart() {
@@ -120,7 +120,7 @@ object Downloader {
         }
 
         fun onCopyError(clipboardManager: ClipboardManager) {
-            clipboardManager.setText(AnnotatedString(currentLine))
+            clipboardManager.copyPlainText(currentLine)
             ToastUtil.makeToast(R.string.error_copied)
         }
 
@@ -244,7 +244,7 @@ object Downloader {
                 notificationId = key.toNotificationId(),
                 report = errorReport,
             )
-            val oldValue = mutableTaskList[key] ?: return
+            val oldValue = mutableTaskList[key] ?: return@run
             mutableTaskList[key] =
                 oldValue.copy(
                     state = CustomCommandTask.State.Error(errorReport),

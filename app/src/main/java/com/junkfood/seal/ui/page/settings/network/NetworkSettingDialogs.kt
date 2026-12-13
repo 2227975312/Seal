@@ -17,13 +17,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,11 +105,10 @@ fun RateLimitDialog(onDismissRequest: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConcurrentDownloadDialog(onDismissRequest: () -> Unit) {
-    var concurrentFragments by remember {
-        mutableFloatStateOf(PreferenceUtil.getConcurrentFragments())
-    }
+    val slider = rememberSliderState(value = PreferenceUtil.getConcurrentFragments(), steps = 2)
     val count by remember {
         derivedStateOf {
+            val concurrentFragments = slider.value
             if (concurrentFragments <= 0.125f) 1 else ((concurrentFragments * 3f).roundToInt()) * 8
         }
     }
@@ -138,10 +137,9 @@ fun ConcurrentDownloadDialog(onDismissRequest: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Slider(
-                    value = concurrentFragments,
-                    onValueChange = { concurrentFragments = it },
-                    steps = 2,
-                    valueRange = 0f..1f,
+                    state = slider,
+                    onValueChange = { slider.value = it },
+                    interactionSource = interactionSource,
                     thumb = {
                         SliderDefaults.Thumb(
                             modifier = Modifier,
