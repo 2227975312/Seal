@@ -126,7 +126,7 @@ object Downloader {
 
         fun onCancel() {
             toKey().run {
-                YoutubeDL.destroyProcessById(this)
+                App.cancelProcess(this)
                 onProcessCanceled(this)
             }
         }
@@ -555,7 +555,7 @@ object Downloader {
         updateState(State.Idle)
         clearProgressState(isFinished = false)
         taskState.value.taskId.run {
-            YoutubeDL.destroyProcessById(this)
+            App.cancelProcess(this)
             NotificationUtil.cancelNotification(this.toNotificationId())
         }
     }

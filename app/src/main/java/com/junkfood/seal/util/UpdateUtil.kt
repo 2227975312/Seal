@@ -3,6 +3,7 @@ package com.junkfood.seal.util
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
+import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getInt
@@ -58,8 +59,14 @@ object UpdateUtil {
             .build()
     }
 
+    suspend fun getYtDlpVersion(): String? =
+        withContext(Dispatchers.IO) {
+            App.runAfterInitialization { YoutubeDL.getInstance().version(context) }.getOrNull()
+        }
+
     suspend fun updateYtDlp(): YoutubeDL.UpdateStatus? =
         withContext(Dispatchers.IO) {
+            App.awaitInitialization()
             val channel = YT_DLP_UPDATE_CHANNEL.getInt()
             val mirror =
                 if (GITHUB_MIRROR_ENABLED.getBoolean()) {

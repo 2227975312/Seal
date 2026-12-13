@@ -9,7 +9,6 @@ import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.ToastUtil
-import com.yausername.youtubedl_android.YoutubeDL
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
@@ -56,7 +55,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
             Log.d(TAG, "Task (id:$taskId) was killed.")
         } else {
             // todo: reserved for custom commands
-            YoutubeDL.destroyProcessById(taskId)
+            App.cancelProcess(taskId)
             Downloader.onProcessCanceled(taskId)
         }
     }

@@ -71,7 +71,7 @@ class HomePageViewModel : ViewModel() {
         Downloader.getInfoAndDownload(url)
     }
 
-    private fun fetchInfoForFormatSelection(url: String) {
+    private suspend fun fetchInfoForFormatSelection(url: String) {
         Downloader.updateState(State.FetchingInfo)
         DownloadUtil.fetchVideoInfoFromUrl(url = url)
             .onSuccess { showFormatSelectionPageOrDownload(it) }
@@ -81,7 +81,7 @@ class HomePageViewModel : ViewModel() {
         Downloader.updateState(State.Idle)
     }
 
-    private fun parsePlaylistInfo(url: String): Unit =
+    private suspend fun parsePlaylistInfo(url: String): Unit =
         Downloader.run {
             if (!isDownloaderAvailable()) return
             clearErrorState()

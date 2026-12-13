@@ -352,9 +352,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun Task.cancelImpl(): Boolean {
         when (val preState = downloadState) {
             is DownloadState.Cancelable -> {
-                val res = YoutubeDL.destroyProcessById(preState.taskId)
+                val res = App.cancelProcess(preState.taskId, preState.job)
                 if (res) {
-                    preState.job.cancel()
                     val progress = if (preState is Running) preState.progress else null
                     NotificationUtil.cancelNotification(notificationId)
                     downloadState =

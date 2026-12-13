@@ -42,8 +42,11 @@ import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,7 +86,7 @@ class App : Application() {
         clipboard = getSystemService()!!
         connectivityManager = getSystemService()!!
 
-        applicationScope.launch((Dispatchers.IO)) {
+        applicationScope.launch(Dispatchers.IO) {
             try {
                 YoutubeDL.init(this@App)
                 FFmpeg.init(this@App)
@@ -91,7 +94,9 @@ class App : Application() {
                 DownloadUtil.getCookiesContentFromDatabase().getOrNull()?.let {
                     FileUtil.writeContentToFile(it, getCookiesFile())
                 }
+                initialization.complete(Unit)
             } catch (th: Throwable) {
+                initialization.completeExceptionally(th)
                 withContext(Dispatchers.Main) { startCrashReportActivity(th) }
             }
         }
@@ -120,6 +125,31 @@ class App : Application() {
     }
 
     companion object {
+        private val initialization = CompletableDeferred<Unit>()
+
+        suspend fun awaitInitialization() = initialization.await()
+
+        suspend inline fun <T> runAfterInitialization(block: () -> T): Result<T> =
+            try {
+                awaitInitialization()
+                Result.success(block())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (th: Throwable) {
+                Result.failure(th)
+            }
+
+        fun cancelProcess(id: String, job: Job? = null): Boolean {
+            // A job waiting for startup has no native process to destroy yet.
+            if (!initialization.isCompleted) {
+                job?.cancel()
+                return job != null
+            }
+            if (initialization.isCancelled || !YoutubeDL.destroyProcessById(id)) return false
+            job?.cancel()
+            return true
+        }
+
         lateinit var clipboard: ClipboardManager
         lateinit var videoDownloadDir: String
         lateinit var audioDownloadDir: String

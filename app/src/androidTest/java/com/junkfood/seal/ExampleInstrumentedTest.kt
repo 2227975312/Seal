@@ -9,8 +9,6 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.tencent.mmkv.MMKV
-import com.yausername.aria2c.Aria2c
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.ByteArrayOutputStream
@@ -45,11 +43,7 @@ class ExampleInstrumentedTest {
         }
     }
 
-    private fun initTools() {
-        YoutubeDL.init(appContext)
-        FFmpeg.init(appContext)
-        Aria2c.init(appContext)
-    }
+    private fun awaitTools() = runBlocking { App.awaitInitialization() }
 
     private fun runTool(name: String, vararg args: String): String {
         val packages = File(appContext.noBackupFilesDir, "youtubedl-android/packages")
@@ -67,7 +61,7 @@ class ExampleInstrumentedTest {
 
     @Test
     fun nativeToolsRunOnDevice() {
-        initTools()
+        awaitTools()
         assertTrue(runTool("python", "--version").contains("Python"))
         assertTrue(runTool("aria2c", "--version").contains("aria2"))
         assertTrue(runTool("ffprobe", "-version").contains("ffprobe"))
@@ -76,7 +70,7 @@ class ExampleInstrumentedTest {
 
     @Test(timeout = 90000)
     fun downloadAndMuxLocalMedia() {
-        initTools()
+        awaitTools()
         val dir = Files.createTempDirectory(appContext.cacheDir.toPath(), "seal-test").toFile()
         try {
             val video = File(dir, "sample.mp4")

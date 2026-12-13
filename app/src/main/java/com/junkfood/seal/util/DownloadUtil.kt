@@ -83,11 +83,12 @@ object DownloadUtil {
         """--ppa "ffmpeg: -c:v mjpeg -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"""""
 
     @CheckResult
-    fun getPlaylistOrVideoInfo(
+    suspend fun getPlaylistOrVideoInfo(
         playlistURL: String,
+        taskKey: String = playlistURL,
         downloadPreferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<YoutubeDLInfo> =
-        YoutubeDL.runCatching {
+        App.runAfterInitialization {
             ToastUtil.makeToastSuspend(context.getString(R.string.fetching_playlist_info))
             val request = YoutubeDLRequest(playlistURL)
             with(request) {
@@ -116,7 +117,7 @@ object DownloadUtil {
                     }
                 }
             }
-            execute(request, playlistURL).out.run {
+            YoutubeDL.execute(request, taskKey).out.run {
                 val playlistInfo = jsonFormat.decodeFromString<PlaylistResult>(this)
                 if (playlistInfo.type != "playlist") {
                     jsonFormat.decodeFromString<VideoInfo>(this)
@@ -125,18 +126,18 @@ object DownloadUtil {
         }
 
     @CheckResult
-    private fun getVideoInfo(
+    private suspend fun getVideoInfo(
         request: YoutubeDLRequest,
         taskKey: String? = null,
     ): Result<VideoInfo> =
-        request.runCatching {
+        App.runAfterInitialization {
             val response: YoutubeDLResponse =
                 YoutubeDL.getInstance().execute(request, taskKey, null)
             jsonFormat.decodeFromString(response.out)
         }
 
     @CheckResult
-    fun fetchVideoInfoFromUrl(
+    suspend fun fetchVideoInfoFromUrl(
         url: String,
         playlistIndex: Int? = null,
         taskKey: String? = null,
@@ -657,7 +658,7 @@ object DownloadUtil {
         }
 
     @CheckResult
-    fun downloadVideo(
+    suspend fun downloadVideo(
         videoInfo: VideoInfo? = null,
         playlistUrl: String = "",
         playlistItem: Int = 0,
@@ -796,9 +797,10 @@ object DownloadUtil {
 
                     for (s in request.buildCommand()) Log.d(TAG, s)
                 }
-                .runCatching {
+
+            App.runAfterInitialization {
                     YoutubeDL.getInstance()
-                        .execute(request = this, processId = taskId, callback = progressCallback)
+                        .execute(request = request, processId = taskId, callback = progressCallback)
                 }
                 .onFailure { th ->
                     return if (
@@ -873,7 +875,7 @@ object DownloadUtil {
         }
 
     @CheckResult
-    fun executeCustomCommandTask(
+    suspend fun executeCustomCommandTask(
         urlString: String,
         taskId: String,
         template: CommandTemplate,
@@ -907,7 +909,7 @@ object DownloadUtil {
                 }
             }
 
-        return runCatching {
+        return App.runAfterInitialization {
             YoutubeDL.getInstance()
                 .execute(request = request, processId = taskId, callback = progressCallback)
         }
@@ -947,9 +949,11 @@ object DownloadUtil {
                     }
                 }
 
-            onProcessStarted()
+            val startup = App.runAfterInitialization { Unit }
             withContext(Dispatchers.Main) { onTaskStarted(template, url) }
+            onProcessStarted()
             runCatching {
+                    startup.getOrThrow()
                     val response =
                         YoutubeDL.getInstance().execute(request = request, processId = taskId) {
                             progress,
@@ -975,10 +979,7 @@ object DownloadUtil {
                 .onFailure {
                     it.printStackTrace()
                     if (it is YoutubeDL.CanceledException) return@onFailure
-                    it.message.run {
-                        if (isNullOrEmpty()) onTaskEnded(template, url)
-                        else onTaskError(this, template, url)
-                    }
+                    onTaskError(it.message?.takeIf(String::isNotBlank) ?: it.toString(), template, url)
                 }
             onProcessEnded()
         }

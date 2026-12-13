@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +100,6 @@ import com.junkfood.seal.util.THUMBNAIL
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
 import com.junkfood.seal.util.YT_DLP_VERSION
-import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,11 +167,9 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
                     }
                 item {
                     val versionFallback = stringResource(R.string.ytdlp_update)
-                    var ytdlpVersion by remember(versionFallback) {
-                        mutableStateOf(
-                            YoutubeDL.getInstance().version(context.applicationContext)
-                                ?: versionFallback
-                        )
+                    var ytdlpVersion by remember(versionFallback) { mutableStateOf(versionFallback) }
+                    LaunchedEffect(versionFallback) {
+                        ytdlpVersion = UpdateUtil.getYtDlpVersion() ?: versionFallback
                     }
                     PreferenceItem(
                         title = stringResource(id = R.string.ytdlp_update_action),

@@ -2,13 +2,13 @@ package com.junkfood.seal.ui.page.downloadv2.configure
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.junkfood.seal.App
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
-import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,6 +119,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             viewModelScope.launch(Dispatchers.IO) {
                 DownloadUtil.getPlaylistOrVideoInfo(
                         playlistURL = url,
+                        taskKey = "FetchPlaylist_$url",
                         downloadPreferences = preferences,
                     )
                     .onSuccess { info ->
@@ -220,11 +221,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun cancel(): Boolean {
         return when (val state = sheetState) {
             is SheetState.Loading -> {
-                val res = YoutubeDL.destroyProcessById(id = state.taskKey)
-                if (res) {
-                    state.job.cancel()
-                }
-                return res
+                App.cancelProcess(state.taskKey, state.job)
             }
             else -> false
         }
