@@ -8,7 +8,16 @@ import coil3.decode.DataSource
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
+import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.NotificationUtil
 import com.tencent.mmkv.MMKV
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.ByteArrayOutputStream
@@ -24,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ExampleInstrumentedTest {
+class ExampleInstrumentedTest : KoinComponent {
     private val appContext = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
@@ -44,6 +53,34 @@ class ExampleInstrumentedTest {
     }
 
     private fun awaitTools() = runBlocking { App.awaitInitialization() }
+
+    @Test
+    fun retryFailedCustomCommand() = runBlocking {
+        awaitTools()
+        val queue = get<DownloaderV2>()
+        val task = Task(
+            url = "http://127.0.0.1:1/",
+            type = Task.TypeInfo.CustomCommand(CommandTemplate(-1, "retry-test", "--invalid-seal-option")),
+            preferences = DownloadUtil.DownloadPreferences.createFromPreferences().copy(cookies = false),
+        )
+        suspend fun awaitFailure(): Task.DownloadState.Error = withTimeout(30000) {
+            while (queue.getTaskStateMap()[task]?.downloadState !is Task.DownloadState.Error) delay(50)
+            queue.getTaskStateMap().getValue(task).downloadState as Task.DownloadState.Error
+        }
+        try {
+            queue.enqueue(task)
+            val first = awaitFailure()
+            assertTrue(first.throwable.toString(), first.throwable.toString().contains("invalid-seal-option"))
+            queue.restart(task)
+            val second = awaitFailure()
+            assertNotSame(first.throwable, second.throwable)
+            assertTrue(second.throwable.toString(), second.throwable.toString().contains("invalid-seal-option"))
+        } finally {
+            queue.remove(task)
+            NotificationUtil.cancelNotification(task.id.hashCode())
+        }
+        assertFalse(queue.getTaskStateMap().containsKey(task))
+    }
 
     private fun runTool(name: String, vararg args: String): String {
         val packages = File(appContext.noBackupFilesDir, "youtubedl-android/packages")

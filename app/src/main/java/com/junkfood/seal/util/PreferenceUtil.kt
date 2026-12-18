@@ -411,7 +411,15 @@ object PreferenceUtil {
 
     fun decodeTaskListBackup(): Map<Task, Task.State> =
         runCatching {
-                kv.decodeString(TASK_LIST)?.let { json.decodeFromString<Map<Task, Task.State>>(it) }
+                kv.decodeString(TASK_LIST)?.let { raw ->
+                    try {
+                        json.decodeFromString<Map<Task, Task.State>>(raw)
+                    } catch (e: IllegalArgumentException) {
+                        // Preserve unreadable queues before the next checkpoint replaces them.
+                        kv.encode("${TASK_LIST}_unreadable", raw)
+                        throw e
+                    }
+                }
             }
             .onFailure { it.printStackTrace() }
             .getOrNull() ?: emptyMap()

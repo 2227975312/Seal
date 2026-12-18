@@ -177,7 +177,7 @@ object Downloader {
                 .combine(mutableQuickDownloadCount) { isRunning, cnt ->
                     if (!isRunning) cnt > 0 else true
                 }
-                .collect { if (it) startService() else stopService() }
+                .collect { if (it) startService(Downloader) else stopService(Downloader) }
         }
     }
 

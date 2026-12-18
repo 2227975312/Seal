@@ -58,6 +58,11 @@ class QuickDownloadActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        App.stopService(this)
+        super.onDestroy()
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +72,7 @@ class QuickDownloadActivity : ComponentActivity() {
             finish()
         }
 
-        App.startService()
+        App.startService(this)
 
         enableEdgeToEdge()
 

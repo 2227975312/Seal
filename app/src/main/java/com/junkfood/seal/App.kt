@@ -154,32 +154,27 @@ class App : Application() {
         lateinit var connectivityManager: ConnectivityManager
         lateinit var packageInfo: PackageInfo
 
-        var isServiceRunning = false
-
+        private val serviceOwners = mutableSetOf<Any>()
         private val connection =
             object : ServiceConnection {
-                override fun onServiceConnected(className: ComponentName, service: IBinder) {
-                    val binder = service as DownloadService.DownloadServiceBinder
-                    isServiceRunning = true
-                }
-
+                override fun onServiceConnected(className: ComponentName, service: IBinder) {}
                 override fun onServiceDisconnected(arg0: ComponentName) {}
             }
 
-        fun startService() {
-            if (isServiceRunning) return
-            Intent(context.applicationContext, DownloadService::class.java).also { intent ->
-                context.applicationContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        @Synchronized
+        fun startService(owner: Any) {
+            val app = context.applicationContext
+            if (serviceOwners.isNotEmpty() ||
+                app.bindService(Intent(app, DownloadService::class.java), connection, Context.BIND_AUTO_CREATE)
+            ) {
+                serviceOwners.add(owner)
             }
         }
 
-        fun stopService() {
-            if (!isServiceRunning) return
-            try {
-                isServiceRunning = false
-                context.applicationContext.run { unbindService(connection) }
-            } catch (e: Exception) {
-                e.printStackTrace()
+        @Synchronized
+        fun stopService(owner: Any) {
+            if (serviceOwners.remove(owner) && serviceOwners.isEmpty()) {
+                context.applicationContext.unbindService(connection)
             }
         }
 

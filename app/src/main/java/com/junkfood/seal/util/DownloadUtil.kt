@@ -49,6 +49,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+internal fun Sequence<String>.containsArchiveEntry(entry: String): Boolean =
+    any { it.trim() == entry }
+
 object DownloadUtil {
 
     object CookieScheme {
@@ -737,8 +740,8 @@ object DownloadUtil {
                     }
                     if (useDownloadArchive) {
                         val archiveFile = context.getArchiveFile()
-                        val archiveFileContent = archiveFile.readText()
-                        if (archiveFileContent.contains("${videoInfo.extractor} ${videoInfo.id}")) {
+                        val entry = "${videoInfo.extractor} ${videoInfo.id}"
+                        if (archiveFile.useLines { lines -> lines.containsArchiveEntry(entry) }) {
                             return Result.failure(
                                 YoutubeDLException(
                                     context.getString(R.string.download_archive_error)
@@ -916,36 +919,40 @@ object DownloadUtil {
         preferences: DownloadPreferences,
         progressCallback: ((Float, Long, String) -> Unit),
     ): Result<YoutubeDLResponse> {
-        val urlList = urlString.split(Regex("[\n ]")).filter { it.isNotBlank() }
-
-        val request =
-            with(preferences) {
-                YoutubeDLRequest(urlList).apply {
-                    commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
-                    addOption("--newline")
-                    if (aria2c) {
-                        enableAria2c()
-                    }
-                    if (useDownloadArchive) {
-                        useDownloadArchive()
-                    }
-                    if (restrictFilenames) {
-                        addOption("--restrict-filenames")
-                    }
-                    addOption(
-                        "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
-                    )
-                    if (cookies) {
-                        enableCookies(userAgentString)
-                    }
-                }
-            }
-
         return App.runAfterInitialization {
-            YoutubeDL.getInstance()
-                .execute(request = request, processId = taskId, callback = progressCallback)
+            val config = java.io.File.createTempFile("command-", ".txt", context.cacheDir)
+            try {
+                val urlList = urlString.split(Regex("[\n ]")).filter { it.isNotBlank() }
+
+                val request =
+                    with(preferences) {
+                        YoutubeDLRequest(urlList).apply {
+                            commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
+                            addOption("--newline")
+                            if (aria2c) {
+                                enableAria2c()
+                            }
+                            if (useDownloadArchive) {
+                                useDownloadArchive()
+                            }
+                            if (restrictFilenames) {
+                                addOption("--restrict-filenames")
+                            }
+                            addOption(
+                                "--config-locations",
+                                FileUtil.writeContentToFile(template.template, config)
+                                    .absolutePath,
+                            )
+                            if (cookies) {
+                                enableCookies(userAgentString)
+                            }
+                        }
+                    }
+
+                YoutubeDL.getInstance().execute(request, taskId, progressCallback)
+            } finally {
+                config.delete()
+            }
         }
     }
 
@@ -957,39 +964,12 @@ object DownloadUtil {
         downloadPreferences.run {
             val taskId = Downloader.makeKey(url = url, templateName = template.name)
             val notificationId = taskId.toNotificationId()
-            val urlList = url.split(Regex("[\n ]")).filter { it.isNotBlank() }
-
             ToastUtil.makeToastSuspend(context.getString(R.string.start_execute))
-            val request =
-                YoutubeDLRequest(urlList).apply {
-                    commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
-                    addOption("--newline")
-                    if (aria2c) {
-                        enableAria2c()
-                    }
-                    if (useDownloadArchive) {
-                        useDownloadArchive()
-                    }
-                    if (restrictFilenames) {
-                        addOption("--restrict-filenames")
-                    }
-                    addOption(
-                        "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
-                    )
-                    if (cookies) {
-                        enableCookies(userAgentString)
-                    }
-                }
-
-            val startup = App.runAfterInitialization { Unit }
             withContext(Dispatchers.Main) { onTaskStarted(template, url) }
             onProcessStarted()
             runCatching {
-                    startup.getOrThrow()
                     val response =
-                        YoutubeDL.getInstance().execute(request = request, processId = taskId) {
+                        executeCustomCommandTask(url, taskId, template, downloadPreferences) {
                             progress,
                             _,
                             text ->
@@ -1007,7 +987,7 @@ object DownloadUtil {
                                 line = text,
                                 progress = progress,
                             )
-                        }
+                        }.getOrThrow()
                     onTaskEnded(template, url, response.out + "\n" + response.err)
                 }
                 .onFailure {
