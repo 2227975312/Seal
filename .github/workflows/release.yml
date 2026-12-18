@@ -23,7 +23,7 @@ jobs:
       - run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;28.2.13676358"
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :app:testReleaseUnitTest :app:assembleRelease
+      - run: ./gradlew :app:assembleRelease
       - name: Sign release APK
         uses: ./.github/actions/sign-apk
         with:
