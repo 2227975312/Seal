@@ -39,6 +39,8 @@ object DatabaseUtil {
 
     fun getTemplateFlow() = dao.getTemplateFlow()
 
+    suspend fun clearImportedCookies() = dao.clearImportedCookies()
+
     fun getCookiesFlow() = dao.getCookieProfileFlow()
 
     fun getShortcuts() = dao.getOptionShortcuts()

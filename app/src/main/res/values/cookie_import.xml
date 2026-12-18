@@ -1,0 +1,20 @@
+<resources>
+    <string name="cookie_add">Add cookies</string>
+    <string name="cookie_web">Sign in on the web</string>
+    <string name="cookie_manual">Enter cookies</string>
+    <string name="cookie_file">Import file (cookies.txt or JSON)</string>
+    <string name="cookie_clipboard">Import from clipboard</string>
+    <string name="cookie_file_error">Cannot read file. Choose a UTF-8 file up to 1,048,576 characters.</string>
+    <string name="cookie_label">Name (optional)</string>
+    <string name="cookie_site">Domain or URL</string>
+    <string name="cookie_scope">HTTPS only, path /. Use .example.com to include subdomains.</string>
+    <string name="cookie_show">Show</string>
+    <string name="cookie_hide">Hide</string>
+    <string name="cookie_content">Cookie content</string>
+    <string name="cookie_bad_header">Check the domain and enter name=value pairs separated by semicolons.</string>
+    <string name="cookie_bad_file">Check the domain, path and fields in the JSON or tab-separated Netscape file.</string>
+    <string name="cookie_preview">%1$s · %2$d cookies · Preview names (up to 50)</string>
+    <string name="cookie_auto">Detect format automatically</string>
+    <string name="cookie_delete_import">Remove %1$s and all its imported cookies?</string>
+    <string name="cookie_sync_error">Could not update the download cookie file.</string>
+</resources>

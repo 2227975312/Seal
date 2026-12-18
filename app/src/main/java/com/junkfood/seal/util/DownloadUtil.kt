@@ -21,6 +21,12 @@ import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.ui.page.settings.network.Cookie
+import com.junkfood.seal.ui.page.settings.network.imported
+import com.junkfood.seal.ui.page.settings.network.parse
+import com.junkfood.seal.ui.page.settings.network.mergeCookies
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.junkfood.seal.util.FileUtil.getArchiveFile
 import com.junkfood.seal.util.FileUtil.getConfigFile
 import com.junkfood.seal.util.FileUtil.getCookiesFile
@@ -372,9 +378,9 @@ object DownloadUtil {
         this.addOption("--download-archive", context.getArchiveFile().absolutePath)
 
     @CheckResult
-    fun getCookieListFromDatabase(): Result<List<Cookie>> = runCatching {
+    private fun webCookies(): Result<List<Cookie>> = runCatching {
         CookieManager.getInstance().run {
-            if (!hasCookies()) throw Exception("There is no cookies in the database!")
+            if (!hasCookies()) return@runCatching emptyList()
             flush()
         }
         SQLiteDatabase.openDatabase(
@@ -427,8 +433,36 @@ object DownloadUtil {
             }
             .toString()
 
-    fun getCookiesContentFromDatabase(): Result<String> =
-        getCookieListFromDatabase().mapCatching { it.toCookiesFileContent() }
+    private val cookieLock = Mutex()
+
+    suspend fun refreshCookies(): List<Cookie> =
+        try {
+            cookieLock.withLock { writeCookies() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            withContext(Dispatchers.Main) {
+                context.makeToast(com.junkfood.seal.R.string.cookie_sync_error)
+            }
+            emptyList()
+        }
+
+    private suspend fun writeCookies(): List<Cookie> {
+        val manual = DatabaseUtil.getCookiesFlow().first().sortedByDescending { it.id }
+            .flatMap { it.imported()?.parse().orEmpty() }
+        val cookies = mergeCookies(manual, webCookies().getOrDefault(emptyList()))
+        val file = android.util.AtomicFile(context.getCookiesFile())
+        val stream = file.startWrite()
+        try {
+            stream.write(cookies.toCookiesFileContent().toByteArray())
+            file.finishWrite(stream)
+        } catch (e: Throwable) {
+            file.failWrite(stream)
+            throw e
+        }
+        return cookies
+    }
+
 
     private fun YoutubeDLRequest.enableAria2c(): YoutubeDLRequest =
         this.addOption("--downloader", "libaria2c.so")

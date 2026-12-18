@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.database.objects.CookieProfile
 import com.junkfood.seal.util.DatabaseUtil
+import com.junkfood.seal.util.DownloadUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,27 +36,22 @@ class CookiesViewModel : ViewModel() {
     }
 
     fun deleteCookieProfile(cookieProfile: CookieProfile = state.editingCookieProfile) {
-        viewModelScope.launch(Dispatchers.IO) { DatabaseUtil.deleteCookieProfile(cookieProfile) }
+        viewModelScope.launch(Dispatchers.IO) {
+            DatabaseUtil.deleteCookieProfile(cookieProfile)
+            DownloadUtil.refreshCookies()
+        }
     }
 
-    fun generateNewCookies(content: String) {
+    fun clearImports() {
         viewModelScope.launch(Dispatchers.IO) {
-            mutableStateFlow.update {
-                val newProfile = it.editingCookieProfile.copy(content = content)
-                DatabaseUtil.updateCookieProfile(newProfile)
-                it.copy(editingCookieProfile = newProfile)
-            }
+            DatabaseUtil.clearImportedCookies()
+            DownloadUtil.refreshCookies()
         }
     }
 
     fun updateUrl(url: String) {
         setEditingProfile(cookieProfile = state.editingCookieProfile.copy(url = url))
     }
-
-    fun updateContent(content: String) =
-        mutableStateFlow.update {
-            it.copy(editingCookieProfile = it.editingCookieProfile.copy(content = content))
-        }
 
     fun updateCookieProfile(profile: CookieProfile = state.editingCookieProfile) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -64,6 +60,7 @@ class CookiesViewModel : ViewModel() {
             } else {
                 DatabaseUtil.updateCookieProfile(profile)
             }
+            DownloadUtil.refreshCookies()
         }
     }
 }

@@ -48,7 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalClipboard
+import com.junkfood.seal.ui.common.readPlainText
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,8 +93,6 @@ import com.junkfood.seal.ui.theme.generateLabelColor
 import com.junkfood.seal.util.COOKIES
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.DownloadUtil.toCookiesFileContent
-import com.junkfood.seal.util.FileUtil
-import com.junkfood.seal.util.FileUtil.getCookiesFile
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.USER_AGENT
@@ -130,14 +131,52 @@ fun CookieProfilePage(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    DisposableEffect(shouldUpdateCookies) {
-        scope.launch(Dispatchers.IO) {
-            DownloadUtil.getCookieListFromDatabase().getOrNull()?.let {
-                cookieList = it
-                FileUtil.writeContentToFile(it.toCookiesFileContent(), context.getCookiesFile())
+    var adding by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf<CookieImport?>(null) }
+    val clipboard = LocalClipboard.current.nativeClipboard
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)!!.bufferedReader().use { reader ->
+                        val buffer = CharArray(1048577)
+                        var count = 0
+                        while (count < buffer.size) {
+                            val read = reader.read(buffer, count, buffer.size - count)
+                            if (read < 0) break
+                            count += read
+                        }
+                        require(count < buffer.size)
+                        String(buffer, 0, count).removePrefix("\uFEFF")
+                    }
+                }.getOrNull()
             }
+            if (raw == null) android.widget.Toast.makeText(context, R.string.cookie_file_error,
+                android.widget.Toast.LENGTH_LONG).show()
+            else draft = CookieImport("", "", raw)
         }
-        onDispose { shouldUpdateCookies = false }
+    }
+
+    LaunchedEffect(cookies, shouldUpdateCookies) {
+        cookieList = withContext(Dispatchers.IO) { DownloadUtil.refreshCookies() }
+        shouldUpdateCookies = false
+    }
+
+    if (adding) {
+        CookieSources(
+            dismiss = { adding = false },
+            web = { showEditDialog = true },
+            manual = { draft = CookieImport("", "", "") },
+            file = { filePicker.launch(arrayOf("*/*")) },
+            paste = { draft = CookieImport("", "", clipboard.readPlainText().orEmpty()) },
+        )
+    }
+    draft?.let { initial ->
+        CookieEditor(initial, onClose = { draft = null }) { data, parsed ->
+            cookiesViewModel.updateCookieProfile(data.profile(state.editingCookieProfile.id, parsed))
+            draft = null
+        }
+        return
     }
 
     val exportLauncher =
@@ -233,7 +272,7 @@ fun CookieProfilePage(
                             isCookieEnabled = false
                             COOKIES.updateBoolean(false)
                         } else if (
-                            (cookies.isEmpty() || !cookieManager.hasCookies()) && !isCookieEnabled
+                            (cookies.none { it.imported() != null } && !cookieManager.hasCookies()) && !isCookieEnabled
                         ) {
                             showHelpDialog = true
                         } else {
@@ -246,10 +285,11 @@ fun CookieProfilePage(
             itemsIndexed(cookies) { _, item ->
                 PreferenceItemVariant(
                     modifier = Modifier.padding(vertical = 4.dp),
-                    title = item.url,
+                    title = item.displayName(),
                     onClick = {
                         cookiesViewModel.setEditingProfile(item)
-                        showEditDialog = true
+                        draft = item.imported()
+                        showEditDialog = draft == null
                     },
                     onClickLabel = stringResource(id = R.string.edit),
                     onLongClick = {
@@ -263,11 +303,11 @@ fun CookieProfilePage(
 
             item {
                 PreferenceItemVariant(
-                    title = stringResource(id = R.string.generate_new_cookies),
+                    title = stringResource(id = R.string.cookie_add),
                     icon = Icons.Outlined.Add,
                 ) {
                     cookiesViewModel.setEditingProfile()
-                    showEditDialog = true
+                    adding = true
                 }
             }
             item {
@@ -309,9 +349,10 @@ fun CookieProfilePage(
     if (showClearCookieDialog) {
         ClearCookiesDialog(onDismissRequest = { showClearCookieDialog = false }) {
             view.slightHapticFeedback()
-            scope
-                .launch(Dispatchers.IO) { CookieManager.getInstance().removeAllCookies(null) }
-                .invokeOnCompletion { shouldUpdateCookies = true }
+            cookieManager.removeAllCookies {
+                cookiesViewModel.clearImports()
+                shouldUpdateCookies = true
+            }
         }
     }
 }
@@ -373,8 +414,11 @@ fun DeleteCookieDialog(cookiesViewModel: CookiesViewModel, onDismissRequest: () 
         title = { Text(stringResource(R.string.remove)) },
         text = {
             Text(
-                stringResource(R.string.remove_cookie_profile_desc)
-                    .format(state.editingCookieProfile.url),
+                stringResource(
+                    if (state.editingCookieProfile.imported() == null) R.string.remove_cookie_profile_desc
+                    else R.string.cookie_delete_import,
+                    state.editingCookieProfile.displayName(),
+                ),
                 style = LocalTextStyle.current.copy(lineBreak = LineBreak.Paragraph),
             )
         },
@@ -451,7 +495,7 @@ fun CookiesQuickSettingsDialog(
                         Row(
                             modifier =
                                 Modifier.fillMaxWidth()
-                                    .clickable { onCookieProfileClicked(it) }
+                                    .clickable(enabled = it.imported() == null) { onCookieProfileClicked(it) }
                                     .padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -466,10 +510,7 @@ fun CookiesQuickSettingsDialog(
                                         .clearAndSetSemantics {}
                             ) {}
                             Text(
-                                text = it.url
-                                //                                , style =
-                                // MaterialTheme.typography.labelLarge
-                                ,
+                                text = it.displayName(),
                                 modifier = Modifier.weight(1f),
                             )
                         }

@@ -222,7 +222,7 @@
     <string name="remove_cookie_profile_desc">删除 \"%1$s\" 的此条目？请注意这不会清理此站点的 cookies 文件。</string>
     <string name="custom_command_enabled_hint">部分选项在自定义命令模式下不可用</string>
     <string name="how_does_it_work">使用说明</string>
-    <string name="cookies_usage_msg">从某些站点下载需要帐户验证信息。 点击“生成新的 Cookies”，输入网站的 URL，然后在浏览器页面使用你的账户登录，应用将会自动生成并在下载时输入认证信息。</string>
+    <string name="cookies_usage_msg">选择“添加 Cookie”即可网页登录、手动输入或从文件和剪贴板导入。请仅使用自己的 Cookie，导出的文件含有敏感登录信息。</string>
     <string name="telegram_channel">Telegram 频道</string>
     <string name="matrix_space">Matrix 空间</string>
     <string name="sdcard_directory">SD 卡目录</string>
@@ -333,7 +333,7 @@
         <item quantity="other">%d 个项目</item>
     </plurals>
     <string name="remove_multiple_templates_msg">要从命令模板中移除 %1$s吗？</string>
-    <string name="refresh_cookies_desc">点击打开网页以刷新 cookies：</string>
+    <string name="refresh_cookies_desc">点击网页登录条目可重新登录。导入的 Cookie 可在网络设置中编辑。</string>
     <string name="ua_header">用户代理</string>
     <string name="export_to_file">导出到文件</string>
     <string name="custom_command_usage_msg">yt-dlp 是一款强大的命令行视频下载工具。通过提供直观的图形用户界面（GUI）、 常见命令行的预设以及其他附加功能，Seal 使该工具更易使用。

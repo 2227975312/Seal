@@ -68,6 +68,9 @@ interface VideoInfoDao {
     @Query("select * from CookieProfile where id=:id")
     suspend fun getCookieById(id: Int): CookieProfile?
 
+    @Query("DELETE FROM CookieProfile WHERE substr(content, 1, 15) = 'seal-cookie-v1:'")
+    suspend fun clearImportedCookies()
+
     @Update suspend fun updateCookieProfile(cookieProfile: CookieProfile)
 
     @Delete suspend fun deleteCookieProfile(cookieProfile: CookieProfile)
