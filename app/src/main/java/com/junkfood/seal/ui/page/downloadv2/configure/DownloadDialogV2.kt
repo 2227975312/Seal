@@ -1,5 +1,6 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.common.copyPlainText
 import androidx.compose.animation.AnimatedContent
@@ -90,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.App
 import com.junkfood.seal.R
+import com.junkfood.seal.download.classifyFailure
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
 import com.junkfood.seal.ui.common.motion.materialSharedAxisX
 import com.junkfood.seal.ui.component.ButtonChip
@@ -127,7 +129,6 @@ import com.junkfood.seal.util.DownloadType.Command
 import com.junkfood.seal.util.DownloadType.Playlist
 import com.junkfood.seal.util.DownloadType.Video
 import com.junkfood.seal.util.DownloadType.entries
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PreferenceStrings
 import com.junkfood.seal.util.PreferenceUtil
@@ -154,7 +155,7 @@ private fun DownloadType.label(): String =
         }
     )
 
-val PreferencesMock = DownloadUtil.DownloadPreferences.EMPTY
+val PreferencesMock = DownloadPreferences.EMPTY
 
 data class Config(
     val downloadType: DownloadType? = PreferenceUtil.getDownloadType(),
@@ -189,8 +190,8 @@ fun DownloadDialog(
     modifier: Modifier = Modifier,
     config: Config,
     sheetState: SheetState,
-    preferences: DownloadUtil.DownloadPreferences,
-    onPreferencesUpdate: (DownloadUtil.DownloadPreferences) -> Unit,
+    preferences: DownloadPreferences,
+    onPreferencesUpdate: (DownloadPreferences) -> Unit,
     state: DownloadDialogViewModel.SheetState = InputUrl,
     onActionPost: (Action) -> Unit = {},
 ) {
@@ -234,7 +235,7 @@ fun DownloadDialog(
             onSave = {
                 VIDEO_FORMAT.updateInt(format)
                 VIDEO_QUALITY.updateInt(res)
-                onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
+                onPreferencesUpdate(DownloadPreferences.createFromPreferences())
             },
         )
     }
@@ -268,7 +269,7 @@ fun DownloadDialog(
                 AUDIO_CONVERSION_FORMAT.updateInt(conversionFmt)
                 AUDIO_CONVERT.updateBoolean(convertAudio)
                 AUDIO_FORMAT.updateInt(preferredFormat)
-                onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
+                onPreferencesUpdate(DownloadPreferences.createFromPreferences())
             },
         )
     }
@@ -295,7 +296,7 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             modifier = Modifier.size(40.dp),
         )
         Text(
-            text = stringResource(R.string.fetch_info_error_msg),
+            text = stringResource(classifyFailure(state.throwable.message).messageId),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -312,7 +313,7 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
         )
 
         Row(modifier = Modifier) {
-            FilledTonalButton(onClick = { onActionPost(state.action) }) { Text("Retry") }
+            FilledTonalButton(onClick = { onActionPost(state.action) }) { Text(stringResource(R.string.retry_download)) }
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {
@@ -332,8 +333,8 @@ private fun DownloadDialogContent(
     modifier: Modifier = Modifier,
     state: DownloadDialogViewModel.SheetState,
     config: Config,
-    preferences: DownloadUtil.DownloadPreferences,
-    onPreferencesUpdate: (DownloadUtil.DownloadPreferences) -> Unit,
+    preferences: DownloadPreferences,
+    onPreferencesUpdate: (DownloadPreferences) -> Unit,
     onPresetEdit: (DownloadType?) -> Unit,
     onActionPost: (Action) -> Unit,
 ) {
@@ -365,7 +366,7 @@ private fun DownloadDialogContent(
                                 selectedType = config.downloadType,
                                 onPreferenceUpdate = {
                                     onPreferencesUpdate(
-                                        DownloadUtil.DownloadPreferences.createFromPreferences()
+                                        DownloadPreferences.createFromPreferences()
                                     )
                                 },
                             )
@@ -499,7 +500,7 @@ private fun ConfigurePage(
     modifier: Modifier = Modifier,
     url: String = "",
     config: Config,
-    preferences: DownloadUtil.DownloadPreferences,
+    preferences: DownloadPreferences,
     settingChips: @Composable () -> Unit,
     onPresetEdit: (DownloadType?) -> Unit = {},
     onConfigSave: (Config) -> Unit,
@@ -664,8 +665,8 @@ private fun ConfigurePage(
 fun ConfigurePagePlaylistVariant(
     modifier: Modifier = Modifier,
     initialDownloadType: DownloadType,
-    preferences: DownloadUtil.DownloadPreferences,
-    onPreferencesUpdate: (DownloadUtil.DownloadPreferences) -> Unit,
+    preferences: DownloadPreferences,
+    onPreferencesUpdate: (DownloadPreferences) -> Unit,
     onPresetEdit: (DownloadType?) -> Unit = {},
     onDismissRequest: () -> Unit,
     onDownload: (DownloadType) -> Unit,
@@ -708,7 +709,7 @@ fun ConfigurePagePlaylistVariant(
                 preference = preferences,
                 selectedType = Audio,
                 onPreferenceUpdate = {
-                    onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
+                    onPreferencesUpdate(DownloadPreferences.createFromPreferences())
                 },
             )
         }
@@ -734,7 +735,7 @@ private fun AdditionalSettings(
     modifier: Modifier = Modifier,
     isQuickDownload: Boolean,
     selectedType: DownloadType?,
-    preference: DownloadUtil.DownloadPreferences,
+    preference: DownloadPreferences,
     onNavigateToCookieGeneratorPage: (String) -> Unit = {},
     onPreferenceUpdate: () -> Unit,
 ) {
@@ -959,7 +960,7 @@ private fun DownloadTypeSelectionGroup(
 @Composable
 private fun Preset(
     modifier: Modifier = Modifier,
-    preference: DownloadUtil.DownloadPreferences,
+    preference: DownloadPreferences,
     downloadType: DownloadType?,
     selected: Boolean,
     showEditIcon: Boolean,

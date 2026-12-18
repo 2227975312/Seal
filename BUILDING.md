@@ -21,6 +21,21 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 测试专用设备上可用 `:app:connectedDebugAndroidTest` 执行仪器测试。测试会生成临时媒体，启动本机回环 HTTP 服务，验证下载、合并和音视频流，结束时清理样例文件。不要在存有重要数据的设备上运行会自动移除测试包的任务。
 
+## 下载模块维护
+
+旧版 `Downloader` 和新版 `DownloaderV2Impl` 分别负责界面状态、通知和任务调度。两者通过 `util/DownloadEngine.kt` 调用 yt-dlp，执行播放列表解析、视频信息获取、媒体下载和自定义命令。新版队列的并发上限和自动重试仍由 `DownloaderV2Impl` 管理。
+
+| 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/util/`） |
+| --- | --- |
+| 偏好快照、默认值、队列序列化 | `DownloadPreferences.kt` |
+| 音视频格式优先级、排序字段 | `FormatSelector.kt` |
+| 解析与下载共用的参数、字幕、音频和视频选项 | `YtdlpOptions.kt` |
+| 下载目录、归档检查、播放列表条目与输出模板 | `MediaRequest.kt` |
+| WebView 和导入 Cookie 的合并及写入 | `DownloadCookies.kt` |
+| 文件扫描、移动和历史记录 | `DownloadHistory.kt` |
+
+修改下载偏好时，注意旧队列使用的序列化名称和字段，任务 ID 还依赖偏好的哈希值。修改请求参数后，运行 `DownloadEngineTest` 和模拟器测试。后者使用本地 HTTP 服务探测视频信息，并分别检查音频、视频的字幕选项。
+
 ## 16 KB 内存页
 
 FFmpeg 0.18.1 的 libffmpeg.zip.so 内含五个 4 KB 对齐的 WebP 库，详见 [上游问题 365](https://github.com/yausername/youtubedl-android/issues/365)。prepareFfmpeg 在首次或 clean 后从 [WebP 官方发布目录](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz) 下载 1.6.0 源码，核对固定 SHA-256，用 NDK 构建两种 ABI 的共享库，替换本地 AAR 副本中的五个文件并附带 COPYING 和 PATENTS。不会修改 Gradle 下载缓存中的原件。

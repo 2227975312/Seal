@@ -1,5 +1,6 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.util.DownloadCookies
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ClipboardManager
@@ -24,7 +25,6 @@ import com.junkfood.seal.ui.page.settings.network.CookiesViewModel
 import com.junkfood.seal.ui.page.videolist.VideoListViewModel
 import com.junkfood.seal.util.AUDIO_DIRECTORY
 import com.junkfood.seal.util.COMMAND_DIRECTORY
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.FileUtil.createEmptyFile
 import com.junkfood.seal.util.FileUtil.getExternalDownloadDirectory
@@ -90,7 +90,7 @@ class App : Application() {
                 YoutubeDL.init(this@App)
                 FFmpeg.init(this@App)
                 Aria2c.init(this@App)
-                DownloadUtil.refreshCookies()
+                DownloadCookies.refreshCookies()
                 initialization.complete(Unit)
             } catch (th: Throwable) {
                 initialization.completeExceptionally(th)

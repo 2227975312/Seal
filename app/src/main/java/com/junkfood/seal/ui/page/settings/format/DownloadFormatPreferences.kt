@@ -1,5 +1,7 @@
 package com.junkfood.seal.ui.page.settings.format
 
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.toFormatSorter
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -47,8 +49,6 @@ import com.junkfood.seal.util.AUDIO_CONVERSION_FORMAT
 import com.junkfood.seal.util.AUDIO_CONVERT
 import com.junkfood.seal.util.CROP_ARTWORK
 import com.junkfood.seal.util.CUSTOM_COMMAND
-import com.junkfood.seal.util.DownloadUtil
-import com.junkfood.seal.util.DownloadUtil.toFormatSorter
 import com.junkfood.seal.util.EMBED_METADATA
 import com.junkfood.seal.util.EMBED_SUBTITLE
 import com.junkfood.seal.util.EXTRACT_AUDIO
@@ -367,7 +367,7 @@ fun DownloadFormatPreferences(onNavigateBack: () -> Unit, navigateToSubtitlePage
             fields = sortingFields,
             onImport = {
                 sortingFields =
-                    DownloadUtil.DownloadPreferences.createFromPreferences().toFormatSorter()
+                    DownloadPreferences.createFromPreferences().toFormatSorter()
             },
             onDismissRequest = { showFormatSorterDialog = false },
             showSwitch = false,

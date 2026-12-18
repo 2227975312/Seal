@@ -1,5 +1,6 @@
 package com.junkfood.seal.ui.page.download
 
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.common.copyPlainText
 import com.junkfood.seal.ui.common.readPlainText
@@ -89,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.App
 import com.junkfood.seal.Downloader
 import com.junkfood.seal.R
+import com.junkfood.seal.download.classifyFailure
 import com.junkfood.seal.ui.common.rememberRuntimePermission
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
@@ -110,7 +112,6 @@ import com.junkfood.seal.util.CONFIGURE
 import com.junkfood.seal.util.CUSTOM_COMMAND
 import com.junkfood.seal.util.DEBUG
 import com.junkfood.seal.util.DISABLE_PREVIEW
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.NOTIFICATION
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
@@ -266,7 +267,7 @@ fun DownloadPage(
         }
 
         var preferences by remember {
-            mutableStateOf(DownloadUtil.DownloadPreferences.createFromPreferences())
+            mutableStateOf(DownloadPreferences.createFromPreferences())
         }
         val sheetValue = dialogViewModel.sheetValueFlow.collectAsStateWithLifecycle().value
         val state = dialogViewModel.sheetStateFlow.collectAsStateWithLifecycle().value
@@ -502,7 +503,7 @@ fun DownloadPageImpl(
                     }
                 }
                 AnimatedVisibility(visible = errorState != Downloader.ErrorState.None) {
-                    ErrorMessage(title = errorState.title, errorReport = errorState.report) {
+                    ErrorMessage(title = stringResource(classifyFailure(errorState.report).messageId), errorReport = errorState.report) {
                         view.longPressHapticFeedback()
                         clipboardManager.copyPlainText(
                             App.getVersionReport() +

@@ -28,6 +28,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 const val CUSTOM_COMMAND = "custom_command"
+const val QUEUE_LIMIT = "queue_limit"
+const val QUEUE_RETRY = "queue_retry"
 const val CONCURRENT = "concurrent_fragments"
 const val EXTRACT_AUDIO = "extract_audio"
 const val THUMBNAIL = "create_thumbnail"
@@ -195,13 +197,14 @@ private val StringPreferenceDefaults =
         SPONSORBLOCK_CATEGORIES to "default",
         MAX_RATE to "1000",
         SUBTITLE_LANGUAGE to "en.*,.*-orig",
-        OUTPUT_TEMPLATE to DownloadUtil.OUTPUT_TEMPLATE_ID,
-        CUSTOM_OUTPUT_TEMPLATE to DownloadUtil.OUTPUT_TEMPLATE_ID,
+        OUTPUT_TEMPLATE to OUTPUT_TEMPLATE_ID,
+        CUSTOM_OUTPUT_TEMPLATE to OUTPUT_TEMPLATE_ID,
     )
 
 private val BooleanPreferenceDefaults =
     mapOf(
         FORMAT_SELECTION to true,
+        QUEUE_RETRY to true,
         CONFIGURE to true,
         CELLULAR_DOWNLOAD to false,
         YT_DLP_AUTO_UPDATE to true,
@@ -214,6 +217,7 @@ private val BooleanPreferenceDefaults =
 private val IntPreferenceDefaults =
     mapOf(
         TEMPLATE_ID to 0,
+        QUEUE_LIMIT to 3,
         CONCURRENT to 8,
         PALETTE_STYLE to 0,
         DARK_THEME_VALUE to DarkThemePreference.FOLLOW_SYSTEM,
@@ -540,7 +544,7 @@ object PreferenceStrings {
     }
 
     @Composable
-    fun getAudioPresetText(preferences: DownloadUtil.DownloadPreferences): String {
+    fun getAudioPresetText(preferences: DownloadPreferences): String {
         return with(preferences) {
             when {
                 formatSorting -> {
@@ -581,7 +585,7 @@ object PreferenceStrings {
     }
 
     @Composable
-    fun getVideoPresetText(preferences: DownloadUtil.DownloadPreferences): String {
+    fun getVideoPresetText(preferences: DownloadPreferences): String {
         return with(preferences) {
             when {
                 formatSorting -> {

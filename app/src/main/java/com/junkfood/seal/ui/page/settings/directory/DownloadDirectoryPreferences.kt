@@ -1,5 +1,9 @@
 package com.junkfood.seal.ui.page.settings.directory
 
+import com.junkfood.seal.util.OUTPUT_TEMPLATE_ID
+import com.junkfood.seal.util.OUTPUT_TEMPLATE_DEFAULT
+import com.junkfood.seal.util.BASENAME
+import com.junkfood.seal.util.EXTENSION
 import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
@@ -88,7 +92,6 @@ import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.util.COMMAND_DIRECTORY
 import com.junkfood.seal.util.CUSTOM_COMMAND
 import com.junkfood.seal.util.CUSTOM_OUTPUT_TEMPLATE
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.FileUtil.getConfigDirectory
 import com.junkfood.seal.util.FileUtil.getExternalTempDir
@@ -492,8 +495,8 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 @Composable
 @Preview
 fun OutputTemplateDialog(
-    selectedTemplate: String = DownloadUtil.OUTPUT_TEMPLATE_DEFAULT,
-    customTemplate: String = DownloadUtil.OUTPUT_TEMPLATE_ID,
+    selectedTemplate: String = OUTPUT_TEMPLATE_DEFAULT,
+    customTemplate: String = OUTPUT_TEMPLATE_ID,
     onDismissRequest: () -> Unit = {},
     onConfirm: (String, String) -> Unit = { s, s1 -> },
 ) {
@@ -502,8 +505,8 @@ fun OutputTemplateDialog(
     var selectedItem by remember {
         mutableIntStateOf(
             when (selectedTemplate) {
-                DownloadUtil.OUTPUT_TEMPLATE_DEFAULT -> 1
-                DownloadUtil.OUTPUT_TEMPLATE_ID -> 2
+                OUTPUT_TEMPLATE_DEFAULT -> 1
+                OUTPUT_TEMPLATE_ID -> 2
                 else -> 3
             }
         )
@@ -517,8 +520,8 @@ fun OutputTemplateDialog(
             ConfirmButton(enabled = error == 0) {
                 onConfirm(
                     when (selectedItem) {
-                        1 -> DownloadUtil.OUTPUT_TEMPLATE_DEFAULT
-                        2 -> DownloadUtil.OUTPUT_TEMPLATE_ID
+                        1 -> OUTPUT_TEMPLATE_DEFAULT
+                        2 -> OUTPUT_TEMPLATE_ID
                         else -> editingTemplate
                     },
                     editingTemplate,
@@ -542,13 +545,13 @@ fun OutputTemplateDialog(
                             LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
                     ) {
                         DialogSingleChoiceItem(
-                            text = DownloadUtil.OUTPUT_TEMPLATE_DEFAULT,
+                            text = OUTPUT_TEMPLATE_DEFAULT,
                             selected = selectedItem == 1,
                         ) {
                             selectedItem = 1
                         }
                         DialogSingleChoiceItem(
-                            text = DownloadUtil.OUTPUT_TEMPLATE_ID,
+                            text = OUTPUT_TEMPLATE_ID,
                             selected = selectedItem == 2,
                         ) {
                             selectedItem = 2
@@ -570,9 +573,9 @@ fun OutputTemplateDialog(
                                 value = editingTemplate,
                                 onValueChange = {
                                     error =
-                                        if (!it.contains(DownloadUtil.BASENAME)) {
+                                        if (!it.contains(BASENAME)) {
                                             1
-                                        } else if (!it.endsWith(DownloadUtil.EXTENSION)) {
+                                        } else if (!it.endsWith(EXTENSION)) {
                                             2
                                         } else {
                                             0
@@ -582,7 +585,7 @@ fun OutputTemplateDialog(
                                 isError = error != 0,
                                 supportingText = {
                                     Text(
-                                        "Required: ${DownloadUtil.BASENAME}, ${DownloadUtil.EXTENSION}",
+                                        "Required: ${BASENAME}, ${EXTENSION}",
                                         fontFamily = FontFamily.Monospace,
                                     )
                                 },

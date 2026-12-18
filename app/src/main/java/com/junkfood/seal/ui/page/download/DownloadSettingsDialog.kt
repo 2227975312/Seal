@@ -1,5 +1,8 @@
 package com.junkfood.seal.ui.page.download
 
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.DownloadCookies
+import com.junkfood.seal.util.toFormatSorter
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -79,8 +82,6 @@ import com.junkfood.seal.util.COOKIES
 import com.junkfood.seal.util.CUSTOM_COMMAND
 import com.junkfood.seal.util.DOWNLOAD_TYPE_INITIALIZATION
 import com.junkfood.seal.util.DatabaseUtil
-import com.junkfood.seal.util.DownloadUtil
-import com.junkfood.seal.util.DownloadUtil.toFormatSorter
 import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.FORMAT_SORTING
@@ -222,7 +223,7 @@ fun DownloadSettingDialog(
 
     LaunchedEffect(showCookiesDialog) {
         withContext(Dispatchers.IO) {
-            DownloadUtil.refreshCookies()
+            DownloadCookies.refreshCookies()
         }
     }
 
@@ -572,7 +573,7 @@ fun DownloadSettingDialog(
             },
             onImport = {
                 sortingFields =
-                    DownloadUtil.DownloadPreferences.createFromPreferences().toFormatSorter()
+                    DownloadPreferences.createFromPreferences().toFormatSorter()
             },
             onDismissRequest = { showFormatSortingDialog = false },
             onConfirm = {

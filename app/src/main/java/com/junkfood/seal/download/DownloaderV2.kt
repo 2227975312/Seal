@@ -1,5 +1,6 @@
 package com.junkfood.seal.download
 
+import com.junkfood.seal.util.DownloadEngine
 import android.app.PendingIntent
 import android.content.Context
 import android.os.SystemClock
@@ -18,7 +19,6 @@ import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
 import com.junkfood.seal.download.Task.TypeInfo
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
@@ -31,6 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
+import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.getInt
+import com.junkfood.seal.util.QUEUE_LIMIT
+import com.junkfood.seal.util.QUEUE_RETRY
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +43,7 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 
 
-private const val MAX_CONCURRENCY = 3
+internal fun queueLimit(value: Int) = value.coerceIn(1, 5)
 
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
@@ -50,6 +55,8 @@ interface DownloaderV2 {
     }
 
     fun restart(task: Task)
+
+    fun refreshLimit() {}
 
     /** Enqueue a [Task] with an empty [Task.State] */
     fun enqueue(task: Task)
@@ -176,7 +183,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     }
 
     private fun cancelRunning(task: Task, active: DownloadState.Cancelable): Boolean {
-        if (!App.cancelProcess(active.taskId, active.job)) return false
+        if (active.waitingForRetry) active.job.cancel()
+        else if (!App.cancelProcess(active.taskId, active.job)) return false
         NotificationUtil.cancelNotification(task.notificationId)
         return true
     }
@@ -210,10 +218,14 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
 
     private val Task.notificationId: Int get() = id.hashCode()
 
+    @Synchronized
+    override fun refreshLimit() = schedule()
+
     // Called under the queue lock only on lifecycle transitions, never on progress.
     private fun schedule() {
         var active = taskStateMap.values.count { it.downloadState is DownloadState.Cancelable }
-        while (active < MAX_CONCURRENCY) {
+        val limit = queueLimit(QUEUE_LIMIT.getInt())
+        while (active < limit) {
             val (task, state) = taskStateMap.entries
                 .filter { it.value.downloadState == ReadyWithInfo || it.value.downloadState == Idle }
                 .minWithOrNull(compareBy({ it.value.downloadState }, { it.key.timeCreated })) ?: break
@@ -263,36 +275,58 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             }
         }
 
-        val result = try {
-            when {
+        suspend fun attempt(): Task.State {
+            return when {
                 fetch -> {
-                    val info = DownloadUtil.fetchVideoInfoFromUrl(
+                    val info = DownloadEngine.fetchVideoInfoFromUrl(
                         url = task.url, playlistIndex = (task.type as? TypeInfo.Playlist)?.index,
                         preferences = task.preferences, taskKey = task.id,
                     ).getOrThrow()
                     Task.State(ReadyWithInfo, info, Task.ViewState.fromVideoInfo(info))
                 }
                 custom != null -> {
-                    DownloadUtil.executeCustomCommandTask(
+                    DownloadEngine.executeCustomCommandTask(
                         task.url, task.id, custom.template, task.preferences, progress
                     ).getOrThrow()
                     state.copy(downloadState = Completed(null))
                 }
                 else -> {
-                    val paths = DownloadUtil.downloadVideo(
+                    val paths = DownloadEngine.downloadVideo(
                         videoInfo = state.videoInfo, taskId = task.id,
                         downloadPreferences = task.preferences, progressCallback = progress,
                     ).getOrThrow()
                     state.copy(downloadState = Completed(paths.firstOrNull()))
                 }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val action = if (fetch) FetchInfo else Download
-            state.copy(downloadState = if (e is YoutubeDL.CanceledException) Canceled(action) else Error(e, action))
         }
 
+        suspend fun runWithRetry(): Task.State {
+            val action = if (fetch) FetchInfo else Download
+            var retries = 0
+            while (true) {
+                try {
+                    return attempt()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: YoutubeDL.CanceledException) {
+                    return state.copy(downloadState = Canceled(action))
+                } catch (e: Exception) {
+                    val wait = if (custom == null && QUEUE_RETRY.getBoolean()) {
+                        retryDelayMillis(e.message, retries)
+                    } else null
+                    if (wait == null) return state.copy(downloadState = Error(e, action))
+                    retries++
+                    setRetryWait(task, job, true)
+                    delay(wait)
+                    if (!QUEUE_RETRY.getBoolean() || !PreferenceUtil.isNetworkAvailableForDownload()) {
+                        return state.copy(downloadState = Error(e, action))
+                    }
+                    setRetryWait(task, job, false)
+                }
+            }
+        }
+
+        val result = runWithRetry()
         synchronized(this) {
             if (!taskStateMap[task]?.downloadState.ownedBy(job)) return
             taskStateMap[task] = result
@@ -300,7 +334,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             when (val end = result.downloadState) {
                 is Error -> NotificationUtil.notifyError(
                     title = state.viewState.title,
-                    textId = if (fetch) R.string.fetch_info_error_msg else R.string.download_error_msg,
+                    textId = classifyFailure(end.throwable.message).messageId,
                     notificationId = task.notificationId,
                     report = end.throwable.stackTraceToString(),
                 )
@@ -308,6 +342,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 else -> Unit
             }
         }
+    }
+
+    @Synchronized
+    private fun setRetryWait(task: Task, job: Job, waiting: Boolean) {
+        val current = taskStateMap[task] ?: throw CancellationException()
+        val active = current.downloadState
+        if (!active.ownedBy(job)) throw CancellationException()
+        val updated = when (active) {
+            is FetchingInfo -> active.copy(waitingForRetry = waiting)
+            is Running -> active.copy(waitingForRetry = waiting)
+            else -> throw CancellationException()
+        }
+        taskStateMap[task] = current.copy(downloadState = updated)
     }
 
     private fun Task.finish(viewState: Task.ViewState, path: String?) {

@@ -39,6 +39,13 @@ import com.junkfood.seal.ui.component.PreferenceItem
 import com.junkfood.seal.ui.component.PreferenceSubtitle
 import com.junkfood.seal.ui.component.PreferenceSwitch
 import com.junkfood.seal.ui.component.PreferenceSwitchWithDivider
+import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.queueLimit
+import com.junkfood.seal.ui.common.intState
+import com.junkfood.seal.util.QUEUE_LIMIT
+import com.junkfood.seal.util.QUEUE_RETRY
+import com.junkfood.seal.util.PreferenceUtil.updateInt
+import org.koin.compose.koinInject
 import com.junkfood.seal.util.ARIA2C
 import com.junkfood.seal.util.CELLULAR_DOWNLOAD
 import com.junkfood.seal.util.COOKIES
@@ -62,6 +69,10 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
             canScroll = { true },
         )
 
+    val downloader = koinInject<DownloaderV2>()
+    var limit by QUEUE_LIMIT.intState
+    var autoRetry by QUEUE_RETRY.booleanState
+    var showLimit by remember { mutableStateOf(false) }
     var showConcurrentDownloadDialog by remember { mutableStateOf(false) }
     var showRateLimitDialog by remember { mutableStateOf(false) }
     var showProxyDialog by remember { mutableStateOf(false) }
@@ -175,6 +186,24 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
                 }
                 item {
                     PreferenceItem(
+                        title = stringResource(R.string.queue_limit),
+                        description = stringResource(R.string.queue_limit_desc, queueLimit(limit)),
+                        icon = Icons.Outlined.OfflineBolt,
+                    ) { showLimit = true }
+                }
+                item {
+                    PreferenceSwitch(
+                        title = stringResource(R.string.queue_retry),
+                        description = stringResource(R.string.queue_retry_desc),
+                        icon = Icons.Outlined.Bolt,
+                        isChecked = autoRetry,
+                    ) {
+                        autoRetry = !autoRetry
+                        QUEUE_RETRY.updateBoolean(autoRetry)
+                    }
+                }
+                item {
+                    PreferenceItem(
                         title = stringResource(id = R.string.concurrent_download),
                         description = stringResource(R.string.concurrent_download_desc),
                         icon = Icons.Outlined.OfflineBolt,
@@ -207,6 +236,14 @@ fun NetworkPreferences(navigateToCookieProfilePage: () -> Unit = {}, onNavigateB
         },
     )
 
+    if (showLimit) {
+        QueueLimitDialog(queueLimit(limit), onDismiss = { showLimit = false }) {
+            limit = it
+            QUEUE_LIMIT.updateInt(it)
+            downloader.refreshLimit()
+            showLimit = false
+        }
+    }
     if (showConcurrentDownloadDialog) {
         ConcurrentDownloadDialog { showConcurrentDownloadDialog = false }
     }

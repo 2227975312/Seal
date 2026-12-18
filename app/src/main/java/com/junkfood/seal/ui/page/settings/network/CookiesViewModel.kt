@@ -1,10 +1,10 @@
 package com.junkfood.seal.ui.page.settings.network
 
+import com.junkfood.seal.util.DownloadCookies
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.database.objects.CookieProfile
 import com.junkfood.seal.util.DatabaseUtil
-import com.junkfood.seal.util.DownloadUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,14 +38,14 @@ class CookiesViewModel : ViewModel() {
     fun deleteCookieProfile(cookieProfile: CookieProfile = state.editingCookieProfile) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseUtil.deleteCookieProfile(cookieProfile)
-            DownloadUtil.refreshCookies()
+            DownloadCookies.refreshCookies()
         }
     }
 
     fun clearImports() {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseUtil.clearImportedCookies()
-            DownloadUtil.refreshCookies()
+            DownloadCookies.refreshCookies()
         }
     }
 
@@ -60,7 +60,7 @@ class CookiesViewModel : ViewModel() {
             } else {
                 DatabaseUtil.updateCookieProfile(profile)
             }
-            DownloadUtil.refreshCookies()
+            DownloadCookies.refreshCookies()
         }
     }
 }

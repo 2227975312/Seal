@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -181,6 +182,33 @@ fun ProxyConfigurationDialog(onDismissRequest: () -> Unit = {}) {
                 PROXY_URL.updateString(proxyUrl)
                 onDismissRequest()
             }
+        },
+    )
+}
+
+@Composable
+internal fun QueueLimitDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var count by remember { mutableIntStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.queue_limit)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.queue_limit_desc, count))
+                Slider(
+                    value = count.toFloat(),
+                    onValueChange = { count = it.roundToInt() },
+                    valueRange = 1f..5f,
+                    steps = 3,
+                )
+                Text(stringResource(R.string.queue_limit_hint), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(count) }) { Text(stringResource(R.string.confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) }
         },
     )
 }

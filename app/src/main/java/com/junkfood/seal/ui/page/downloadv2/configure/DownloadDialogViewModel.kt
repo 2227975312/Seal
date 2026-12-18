@@ -1,12 +1,15 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
+import com.junkfood.seal.util.DownloadEngine
+import com.junkfood.seal.util.DownloadPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.App
+import com.junkfood.seal.R
+import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import kotlinx.coroutines.Dispatchers
@@ -56,24 +59,24 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         data class FetchPlaylist(
             val url: String,
-            val preferences: DownloadUtil.DownloadPreferences,
+            val preferences: DownloadPreferences,
         ) : Action
 
         data class FetchFormats(
             val url: String,
             val audioOnly: Boolean,
-            val preferences: DownloadUtil.DownloadPreferences,
+            val preferences: DownloadPreferences,
         ) : Action
 
         data class DownloadWithPreset(
             val urlList: List<String>,
-            val preferences: DownloadUtil.DownloadPreferences,
+            val preferences: DownloadPreferences,
         ) : Action
 
         data class RunCommand(
             val url: String,
             val template: CommandTemplate,
-            val preferences: DownloadUtil.DownloadPreferences,
+            val preferences: DownloadPreferences,
         ) : Action
 
         data object Cancel : Action
@@ -117,7 +120,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                DownloadUtil.getPlaylistOrVideoInfo(
+                withContext(Dispatchers.Main) { App.context.makeToast(R.string.fetching_playlist_info) }
+                DownloadEngine.getPlaylistOrVideoInfo(
                         playlistURL = url,
                         taskKey = "FetchPlaylist_$url",
                         downloadPreferences = preferences,
@@ -152,7 +156,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                DownloadUtil.fetchVideoInfoFromUrl(
+                DownloadEngine.fetchVideoInfoFromUrl(
                         url = url,
                         preferences = preferences.copy(extractAudio = audioOnly),
                         taskKey = "FetchFormat_$url",
@@ -177,7 +181,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun downloadWithPreset(
         urlList: List<String>,
-        preferences: DownloadUtil.DownloadPreferences,
+        preferences: DownloadPreferences,
     ) {
         urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
         hideDialog()
@@ -186,7 +190,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun runCommand(
         url: String,
         template: CommandTemplate,
-        preferences: DownloadUtil.DownloadPreferences,
+        preferences: DownloadPreferences,
     ) {
         val task =
             Task(

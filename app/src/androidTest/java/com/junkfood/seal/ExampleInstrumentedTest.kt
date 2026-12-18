@@ -1,5 +1,9 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.util.DownloadEngine
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.addOptionsForAudioDownloads
+import com.junkfood.seal.util.addOptionsForVideoDownloads
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,8 +15,11 @@ import coil3.request.SuccessResult
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.NotificationUtil
+import com.junkfood.seal.util.QUEUE_LIMIT
+import com.junkfood.seal.util.PreferenceUtil.getInt
+import com.junkfood.seal.util.PreferenceUtil.updateInt
+import kotlinx.coroutines.Job
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -61,7 +68,7 @@ class ExampleInstrumentedTest : KoinComponent {
         val task = Task(
             url = "http://127.0.0.1:1/",
             type = Task.TypeInfo.CustomCommand(CommandTemplate(-1, "retry-test", "--invalid-seal-option")),
-            preferences = DownloadUtil.DownloadPreferences.createFromPreferences().copy(cookies = false),
+            preferences = DownloadPreferences.createFromPreferences().copy(cookies = false),
         )
         suspend fun awaitFailure(): Task.DownloadState.Error = withTimeout(30000) {
             while (queue.getTaskStateMap()[task]?.downloadState !is Task.DownloadState.Error) delay(50)
@@ -82,27 +89,75 @@ class ExampleInstrumentedTest : KoinComponent {
         assertFalse(queue.getTaskStateMap().containsKey(task))
     }
 
-    private fun runTool(name: String, vararg args: String): String {
-        val packages = File(appContext.noBackupFilesDir, "youtubedl-android/packages")
-        val libraries = listOf("python", "ffmpeg", "aria2c").joinToString(":") {
-            File(packages, "$it/usr/lib").absolutePath
+    @Test
+    fun changeLimitAndCancelBackoff() = runBlocking {
+        awaitTools()
+        val queue = get<DownloaderV2>()
+        val previous = QUEUE_LIMIT.getInt()
+        val preferences = DownloadPreferences.createFromPreferences().copy(cookies = false)
+        val waiting = Task("http://127.0.0.1:1/waiting", preferences = preferences)
+        val pending = Task(
+            "http://127.0.0.1:1/pending",
+            Task.TypeInfo.CustomCommand(CommandTemplate(-2, "limit-test", "--invalid-seal-option")),
+            preferences,
+        )
+        val job = Job()
+        val states = queue.getTaskStateMap()
+        try {
+            QUEUE_LIMIT.updateInt(1)
+            queue.enqueue(waiting, Task.State(
+                Task.DownloadState.FetchingInfo(job, waiting.id, waitingForRetry = true),
+                null, Task.ViewState(url = waiting.url),
+            ))
+            queue.enqueue(pending)
+            assertSame(Task.DownloadState.Idle, states.getValue(pending).downloadState)
+            QUEUE_LIMIT.updateInt(2)
+            queue.refreshLimit()
+            assertNotSame(Task.DownloadState.Idle, states.getValue(pending).downloadState)
+            QUEUE_LIMIT.updateInt(1)
+            queue.refreshLimit()
+            assertTrue(job.isActive)
+            assertTrue(queue.cancel(waiting))
+            assertTrue(job.isCancelled)
+            assertTrue(states.getValue(waiting).downloadState is Task.DownloadState.Canceled)
+            withTimeout(30000) {
+                while (states[pending]?.downloadState !is Task.DownloadState.Error) delay(50)
+            }
+        } finally {
+            QUEUE_LIMIT.updateInt(previous)
+            queue.remove(waiting)
+            queue.remove(pending)
+            NotificationUtil.cancelNotification(pending.id.hashCode())
+            job.cancel()
         }
-        val executable = File(appContext.applicationInfo.nativeLibraryDir, "lib$name.so")
-        val builder = ProcessBuilder(executable.absolutePath, *args).redirectErrorStream(true)
-        builder.environment()["LD_LIBRARY_PATH"] = libraries
-        val process = builder.start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        assertEquals(output, 0, process.waitFor())
-        return output
+        Unit
     }
 
     @Test
     fun nativeToolsRunOnDevice() {
         awaitTools()
-        assertTrue(runTool("python", "--version").contains("Python"))
-        assertTrue(runTool("aria2c", "--version").contains("aria2"))
-        assertTrue(runTool("ffprobe", "-version").contains("ffprobe"))
-        assertTrue(runTool("ffmpeg", "-version").contains("ffmpeg"))
+        assertTrue(appContext.runTool("python", "--version").contains("Python"))
+        assertTrue(appContext.runTool("aria2c", "--version").contains("aria2"))
+        assertTrue(appContext.runTool("ffprobe", "-version").contains("ffprobe"))
+        assertTrue(appContext.runTool("ffmpeg", "-version").contains("ffmpeg"))
+    }
+
+    @Test
+    fun subtitleOptionsPreserveAudioAndVideoDifferences() {
+        val preferences = DownloadPreferences.EMPTY.copy(
+            downloadSubtitle = true, autoSubtitle = true, embedSubtitle = true,
+            keepSubtitle = false, subtitleLanguage = "zh,en", formatIdString = "140",
+        )
+        val url = "https://example.org/test"
+        val video = YoutubeDLRequest(url).addOptionsForVideoDownloads(preferences).buildCommand()
+        val audio = YoutubeDLRequest(url).addOptionsForAudioDownloads("test", preferences, url).buildCommand()
+        for (command in listOf(video, audio)) {
+            assertTrue(command.containsAll(listOf("--write-auto-subs", "--sub-langs", "zh,en", "-f", "140")))
+        }
+        assertTrue("--embed-subs" in video)
+        assertFalse("--write-subs" in video)
+        assertTrue("--write-subs" in audio)
+        assertFalse("--embed-subs" in audio)
     }
 
     @Test(timeout = 90000)
@@ -114,9 +169,15 @@ class ExampleInstrumentedTest : KoinComponent {
             val audio = File(dir, "tone.m4a")
             val downloaded = File(dir, "download.mp4")
             val result = File(dir, "merged.mp4")
-            runTool("ffmpeg", "-f", "lavfi", "-i", "color=s=64x64:d=1", "-c:v", "mpeg4", video.path)
-            runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", audio.path)
+            appContext.runTool("ffmpeg", "-f", "lavfi", "-i", "color=s=64x64:d=1", "-c:v", "mpeg4", video.path)
+            appContext.runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", audio.path)
             serveMedia(video.readBytes(), "video/mp4", "sample.mp4") { url ->
+                val info = runBlocking {
+                    DownloadEngine.fetchVideoInfoFromUrl(
+                        url, taskKey = "local-probe", preferences = DownloadPreferences.EMPTY
+                    ).getOrThrow()
+                }
+                assertEquals(url, info.webpageUrl)
                 val request = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
                     addOption("--retries", 0)
@@ -126,8 +187,8 @@ class ExampleInstrumentedTest : KoinComponent {
                 YoutubeDL.execute(request)
             }
             assertArrayEquals(video.readBytes(), downloaded.readBytes())
-            runTool("ffmpeg", "-i", downloaded.path, "-i", audio.path, "-c", "copy", result.path)
-            val streams = runTool("ffprobe", "-show_entries", "stream=codec_type", result.path)
+            appContext.runTool("ffmpeg", "-i", downloaded.path, "-i", audio.path, "-c", "copy", result.path)
+            val streams = appContext.runTool("ffprobe", "-show_entries", "stream=codec_type", result.path)
             assertTrue(streams.contains("codec_type=video"))
             assertTrue(streams.contains("codec_type=audio"))
         } finally {
@@ -195,4 +256,18 @@ class ExampleInstrumentedTest : KoinComponent {
             store.removeValueForKey("test")
         }
     }
+}
+
+internal fun android.content.Context.runTool(name: String, vararg args: String): String {
+    val packages = File(noBackupFilesDir, "youtubedl-android/packages")
+    val libraries = listOf("python", "ffmpeg", "aria2c").joinToString(":") {
+        File(packages, "$it/usr/lib").absolutePath
+    }
+    val executable = File(applicationInfo.nativeLibraryDir, "lib$name.so")
+    val builder = ProcessBuilder(executable.absolutePath, *args).redirectErrorStream(true)
+    builder.environment()["LD_LIBRARY_PATH"] = libraries
+    val process = builder.start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    assertEquals(output, 0, process.waitFor())
+    return output
 }

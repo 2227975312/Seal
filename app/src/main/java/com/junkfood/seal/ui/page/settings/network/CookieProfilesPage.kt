@@ -1,5 +1,7 @@
 package com.junkfood.seal.ui.page.settings.network
 
+import com.junkfood.seal.util.DownloadCookies
+import com.junkfood.seal.util.DownloadCookies.toCookiesFileContent
 import android.content.res.Configuration
 import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,8 +93,6 @@ import com.junkfood.seal.ui.component.TextButtonWithIcon
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.ui.theme.generateLabelColor
 import com.junkfood.seal.util.COOKIES
-import com.junkfood.seal.util.DownloadUtil
-import com.junkfood.seal.util.DownloadUtil.toCookiesFileContent
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.USER_AGENT
@@ -158,7 +158,7 @@ fun CookieProfilePage(
     }
 
     LaunchedEffect(cookies, shouldUpdateCookies) {
-        cookieList = withContext(Dispatchers.IO) { DownloadUtil.refreshCookies() }
+        cookieList = withContext(Dispatchers.IO) { DownloadCookies.refreshCookies() }
         shouldUpdateCookies = false
     }
 

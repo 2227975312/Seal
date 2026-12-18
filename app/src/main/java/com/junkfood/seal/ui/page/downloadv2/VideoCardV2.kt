@@ -470,7 +470,8 @@ fun ListItemStateText(
             Spacer(Modifier.width(8.dp))
 
             Text(
-                text = text,
+                text = if (downloadState is Task.DownloadState.Cancelable && downloadState.waitingForRetry)
+                    stringResource(R.string.waiting_for_retry) else text,
                 modifier = Modifier,
                 style = MaterialTheme.typography.labelMedium.merge(letterSpacing = 0.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -509,7 +510,10 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
             Spacer(Modifier.width(4.dp))
         }
         Text(
-            text = stringResource(id = text),
+            text = stringResource(
+                if (downloadState is Task.DownloadState.Cancelable && downloadState.waitingForRetry)
+                    R.string.waiting_for_retry else text
+            ),
             modifier = Modifier,
             style = textStyle,
             color = contentColor,

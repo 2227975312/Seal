@@ -1,5 +1,7 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.util.DownloadEngine
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.ui.common.copyPlainText
 import android.app.PendingIntent
 import android.util.Log
@@ -14,7 +16,6 @@ import com.junkfood.seal.App.Companion.startService
 import com.junkfood.seal.App.Companion.stopService
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.util.COMMAND_DIRECTORY
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PlaylistEntry
@@ -34,6 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.junkfood.seal.util.makeToast
+import com.junkfood.seal.util.PreferenceUtil
 
 /** Singleton Downloader for state holder & perform downloads, used by `Activity` & `Service` */
 object Downloader {
@@ -115,7 +119,7 @@ object Downloader {
 
         fun onRestart() {
             applicationScope.launch(Dispatchers.IO) {
-                DownloadUtil.executeCommandInBackground(url, template)
+                executeCommandInBackground(url, template)
             }
         }
 
@@ -187,7 +191,7 @@ object Downloader {
 
     fun makeKey(url: String, templateName: String): String = "${templateName}_$url"
 
-    fun onTaskStarted(template: CommandTemplate, url: String) =
+    private fun onTaskStarted(template: CommandTemplate, url: String) =
         CustomCommandTask(
                 template = template,
                 url = url,
@@ -197,7 +201,7 @@ object Downloader {
             )
             .run { mutableTaskList.put(this.toKey(), this) }
 
-    fun updateTaskOutput(template: CommandTemplate, url: String, line: String, progress: Float) {
+    private fun updateTaskOutput(template: CommandTemplate, url: String, line: String, progress: Float) {
         val key = makeKey(url, template.name)
         val oldValue = mutableTaskList[key] ?: return
         val newValue =
@@ -211,7 +215,7 @@ object Downloader {
         mutableTaskList[key] = newValue
     }
 
-    fun onTaskEnded(template: CommandTemplate, url: String, response: String? = null) {
+    private fun onTaskEnded(template: CommandTemplate, url: String, response: String? = null) {
         val key = makeKey(url, template.name)
         NotificationUtil.finishNotification(
             notificationId = key.toNotificationId(),
@@ -229,14 +233,14 @@ object Downloader {
         FileUtil.scanDownloadDirectoryToMediaLibrary(COMMAND_DIRECTORY.getString())
     }
 
-    fun onProcessEnded() = mutableProcessCount.update { it - 1 }
+    private fun onProcessEnded() = mutableProcessCount.update { it - 1 }
 
     fun onProcessCanceled(taskId: String) =
         mutableTaskList.run {
             get(taskId)?.let { this.put(taskId, it.copy(state = CustomCommandTask.State.Canceled)) }
         }
 
-    fun onTaskError(errorReport: String, template: CommandTemplate, url: String) =
+    private fun onTaskError(errorReport: String, template: CommandTemplate, url: String) =
         mutableTaskList.run {
             val key = makeKey(url, template.name)
             NotificationUtil.notifyError(
@@ -291,13 +295,13 @@ object Downloader {
 
     fun getInfoAndDownload(
         url: String,
-        preferences: DownloadUtil.DownloadPreferences =
-            DownloadUtil.DownloadPreferences.createFromPreferences(),
+        preferences: DownloadPreferences =
+            DownloadPreferences.createFromPreferences(),
     ) {
         currentJob =
             applicationScope.launch(Dispatchers.IO) {
                 updateState(State.FetchingInfo)
-                DownloadUtil.fetchVideoInfoFromUrl(url = url, preferences = preferences)
+                DownloadEngine.fetchVideoInfoFromUrl(url = url, preferences = preferences)
                     .onFailure {
                         manageDownloadError(
                             th = it,
@@ -316,8 +320,8 @@ object Downloader {
     fun addToDownloadQueue(
         videoInfo: VideoInfo? = null,
         url: String = videoInfo?.originalUrl ?: "",
-        preferences: DownloadUtil.DownloadPreferences =
-            DownloadUtil.DownloadPreferences.createFromPreferences(),
+        preferences: DownloadPreferences =
+            DownloadPreferences.createFromPreferences(),
     ) {
         require(url.isNotEmpty() || videoInfo != null)
 
@@ -342,8 +346,8 @@ object Downloader {
 
     fun downloadVideoWithInfo(
         info: VideoInfo,
-        preferences: DownloadUtil.DownloadPreferences =
-            DownloadUtil.DownloadPreferences.createFromPreferences(),
+        preferences: DownloadPreferences =
+            DownloadPreferences.createFromPreferences(),
     ) {
         currentJob =
             applicationScope.launch(Dispatchers.IO) {
@@ -363,8 +367,8 @@ object Downloader {
         playlistIndex: Int = 0,
         playlistUrl: String = "",
         videoInfo: VideoInfo,
-        preferences: DownloadUtil.DownloadPreferences =
-            DownloadUtil.DownloadPreferences.createFromPreferences(),
+        preferences: DownloadPreferences =
+            DownloadPreferences.createFromPreferences(),
     ): Result<List<String>> {
 
         Log.d(TAG, preferences.subtitleLanguage)
@@ -378,12 +382,12 @@ object Downloader {
         Log.d(TAG, "notificationId: $notificationId")
 
         NotificationUtil.notifyProgress(notificationId = notificationId, title = videoInfo.title)
-        return DownloadUtil.downloadVideo(
+        return DownloadEngine.downloadVideo(
                 videoInfo = videoInfo,
                 playlistUrl = playlistUrl,
                 playlistItem = playlistIndex,
                 downloadPreferences = preferences,
-                taskId = videoInfo.id + preferences.hashCode(),
+                taskId = taskId,
             ) { progress, _, line ->
                 Log.d(TAG, line)
                 mutableTaskState.update { it.copy(progress = progress, progressText = line) }
@@ -435,8 +439,8 @@ object Downloader {
         url: String,
         indexList: List<Int>,
         playlistItemList: List<PlaylistEntry> = emptyList(),
-        preferences: DownloadUtil.DownloadPreferences =
-            DownloadUtil.DownloadPreferences.createFromPreferences(),
+        preferences: DownloadPreferences =
+            DownloadPreferences.createFromPreferences(),
     ) {
         val itemCount = indexList.size
 
@@ -465,7 +469,7 @@ object Downloader {
 
                     val title = playlistEntry?.title
 
-                    DownloadUtil.fetchVideoInfoFromUrl(
+                    DownloadEngine.fetchVideoInfoFromUrl(
                             url = url,
                             playlistIndex = playlistIndex,
                             preferences = preferences,
@@ -560,14 +564,59 @@ object Downloader {
         }
     }
 
+    private suspend fun executeCommandInBackground(
+        url: String,
+        template: CommandTemplate = PreferenceUtil.getTemplate(),
+        downloadPreferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
+    ) {
+        val taskId = makeKey(url = url, templateName = template.name)
+        val notificationId = taskId.toNotificationId()
+        withContext(Dispatchers.Main) {
+            context.makeToast(R.string.start_execute)
+            onTaskStarted(template, url)
+        }
+        onProcessStarted()
+        try {
+            val response =
+                DownloadEngine.executeCustomCommandTask(url, taskId, template, downloadPreferences) {
+                    progress,
+                    _,
+                    text ->
+                    NotificationUtil.makeNotificationForCustomCommand(
+                        notificationId = notificationId,
+                        taskId = taskId,
+                        progress = progress.toInt(),
+                        templateName = template.name,
+                        taskUrl = url,
+                        text = text,
+                    )
+                    updateTaskOutput(
+                        template = template,
+                        url = url,
+                        line = text,
+                        progress = progress,
+                    )
+                }.getOrThrow()
+            onTaskEnded(template, url, response.out + "\n" + response.err)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: YoutubeDL.CanceledException) {
+            onProcessCanceled(taskId)
+        } catch (e: Exception) {
+            onTaskError(e.message?.takeIf(String::isNotBlank) ?: e.toString(), template, url)
+        } finally {
+            onProcessEnded()
+        }
+    }
+
     fun executeCommandWithUrl(url: String) =
-        applicationScope.launch(Dispatchers.IO) { DownloadUtil.executeCommandInBackground(url) }
+        applicationScope.launch(Dispatchers.IO) { executeCommandInBackground(url) }
 
     fun openDownloadResult() {
         if (taskState.value.progress == 100f) FileUtil.openFileFromResult(downloadResultTemp)
     }
 
-    fun onProcessStarted() = mutableProcessCount.update { it + 1 }
+    private fun onProcessStarted() = mutableProcessCount.update { it + 1 }
 
     fun String.toNotificationId(): Int = this.hashCode()
 }

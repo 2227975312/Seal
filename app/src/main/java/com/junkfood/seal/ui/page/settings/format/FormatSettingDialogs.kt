@@ -1,5 +1,6 @@
 package com.junkfood.seal.ui.page.settings.format
 
+import com.junkfood.seal.util.DownloadPreferences
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +85,6 @@ import com.junkfood.seal.util.CONVERT_MP3
 import com.junkfood.seal.util.CONVERT_SUBTITLE
 import com.junkfood.seal.util.CONVERT_VTT
 import com.junkfood.seal.util.DEFAULT
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FORMAT_COMPATIBILITY
 import com.junkfood.seal.util.FORMAT_QUALITY
 import com.junkfood.seal.util.M4A
@@ -373,7 +373,7 @@ private fun AudioQualitySelectField(
 @Composable
 fun AudioQuickSettingsDialog(
     modifier: Modifier = Modifier,
-    preferences: DownloadUtil.DownloadPreferences,
+    preferences: DownloadPreferences,
     onDismissRequest: () -> Unit = {},
     useCustomAudioPreset: Boolean,
     onCustomPresetToggle: (Boolean) -> Unit,

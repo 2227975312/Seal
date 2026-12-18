@@ -2,10 +2,10 @@
 
 package com.junkfood.seal.ui.page.download
 
+import com.junkfood.seal.util.DownloadEngine
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.junkfood.seal.App.Companion.applicationScope
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.Downloader
 import com.junkfood.seal.Downloader.State
@@ -13,12 +13,12 @@ import com.junkfood.seal.Downloader.manageDownloadError
 import com.junkfood.seal.Downloader.updatePlaylistResult
 import com.junkfood.seal.R
 import com.junkfood.seal.util.CUSTOM_COMMAND
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PLAYLIST
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
-import com.junkfood.seal.util.ToastUtil
+import com.junkfood.seal.util.makeToast
+import kotlinx.coroutines.withContext
 import com.junkfood.seal.util.VideoInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,12 +50,12 @@ class HomePageViewModel : ViewModel() {
         val url = viewStateFlow.value.url
         Downloader.clearErrorState()
         if (CUSTOM_COMMAND.getBoolean()) {
-            applicationScope.launch(Dispatchers.IO) { DownloadUtil.executeCommandInBackground(url) }
+            Downloader.executeCommandWithUrl(url)
             return
         }
         if (!Downloader.isDownloaderAvailable()) return
         if (url.isBlank()) {
-            ToastUtil.makeToast(context.getString(R.string.url_empty))
+            context.makeToast(R.string.url_empty)
             return
         }
         if (PLAYLIST.getBoolean()) {
@@ -73,7 +73,7 @@ class HomePageViewModel : ViewModel() {
 
     private suspend fun fetchInfoForFormatSelection(url: String) {
         Downloader.updateState(State.FetchingInfo)
-        DownloadUtil.fetchVideoInfoFromUrl(url = url)
+        DownloadEngine.fetchVideoInfoFromUrl(url = url)
             .onSuccess { showFormatSelectionPageOrDownload(it) }
             .onFailure {
                 manageDownloadError(th = it, url = url, isFetchingInfo = true, isTaskAborted = true)
@@ -86,7 +86,8 @@ class HomePageViewModel : ViewModel() {
             if (!isDownloaderAvailable()) return
             clearErrorState()
             updateState(State.FetchingInfo)
-            DownloadUtil.getPlaylistOrVideoInfo(url)
+            withContext(Dispatchers.Main) { context.makeToast(R.string.fetching_playlist_info) }
+            DownloadEngine.getPlaylistOrVideoInfo(url)
                 .onSuccess { info ->
                     updateState(State.Idle)
                     when (info) {

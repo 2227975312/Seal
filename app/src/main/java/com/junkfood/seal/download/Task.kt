@@ -1,9 +1,9 @@
 package com.junkfood.seal.download
 
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task.TypeInfo
 import com.junkfood.seal.download.Task.ViewState
-import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
@@ -23,14 +23,14 @@ private val TypeInfo.id: String
 private fun makeId(
     url: String,
     type: TypeInfo,
-    preferences: DownloadUtil.DownloadPreferences,
+    preferences: DownloadPreferences,
 ): String = "${url}_${type.id}_${preferences.hashCode()}"
 
 @Serializable
 data class Task(
     val url: String,
     val type: TypeInfo = TypeInfo.URL,
-    val preferences: DownloadUtil.DownloadPreferences,
+    val preferences: DownloadPreferences,
     val id: String = makeId(url, type, preferences),
 ) : Comparable<Task> {
 
@@ -61,6 +61,7 @@ data class Task(
     sealed interface DownloadState : Comparable<DownloadState> {
 
         interface Cancelable {
+            val waitingForRetry: Boolean
             val job: Job
             val taskId: String
             val action: RestartableAction
@@ -76,6 +77,7 @@ data class Task(
         data class FetchingInfo(
             @Transient override val job: Job = Job(),
             override val taskId: String,
+            @Transient override val waitingForRetry: Boolean = false,
         ) : DownloadState, Cancelable {
             override val action: RestartableAction = RestartableAction.FetchInfo
         }
@@ -88,6 +90,7 @@ data class Task(
             override val taskId: String,
             val progress: Float = PROGRESS_INDETERMINATE,
             val progressText: String = "",
+            @Transient override val waitingForRetry: Boolean = false,
         ) : DownloadState, Cancelable {
             override val action: RestartableAction = RestartableAction.Download
         }

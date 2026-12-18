@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
+import com.junkfood.seal.download.classifyFailure
 import com.junkfood.seal.download.FakeDownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.*
@@ -302,6 +303,14 @@ fun LazyListScope.ActionButtons(
             }
         }
         is Error -> {
+            item(key = "ErrorReason") {
+                Text(
+                    text = stringResource(classifyFailure(downloadState.throwable.message).messageId),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
             item(key = "ResumeButton") {
                 ResumeButton(modifier = Modifier.animateItem()) {
                     onActionPost(task, UiAction.Resume)
