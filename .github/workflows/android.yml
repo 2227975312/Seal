@@ -31,11 +31,25 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
-      - run: python3 tools/check_apk.py debug app/build/outputs/apk/debug/app-debug.apk
+      - name: Sign main branch debug APK
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/sign-apk
+        with:
+          source: app/build/outputs/apk/debug/app-debug.apk
+          output: Seal-debug.apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Keep default debug signature for other builds
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        run: cp app/build/outputs/apk/debug/app-debug.apk Seal-debug.apk
+      - run: python3 tools/check_apk.py debug Seal-debug.apk
       - uses: actions/upload-artifact@v7
         with:
           name: Seal-debug-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Seal-debug.apk
           if-no-files-found: error
           retention-days: 7
 

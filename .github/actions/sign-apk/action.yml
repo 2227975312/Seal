@@ -1,0 +1,26 @@
+name: Sign APK
+description: Sign and verify an Android package with the Seal key
+inputs:
+  source:
+    description: APK produced by Gradle
+    required: true
+  output:
+    description: Signed APK path
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INPUT_APK: ${{ inputs.source }}
+        OUTPUT_APK: ${{ inputs.output }}
+      run: |
+          set -euo pipefail
+          key=$(mktemp "$RUNNER_TEMP/seal.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$OUTPUT_APK" "$INPUT_APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$OUTPUT_APK"
