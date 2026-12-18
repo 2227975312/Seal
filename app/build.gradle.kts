@@ -85,8 +85,8 @@ android {
         // These contain compressed toolchains, not ELF binaries.
         jniLibs.keepDebugSymbols += "**/*.zip.so"
     }
-    androidResources { generateLocaleConfig = true }
 
+    androidResources { localeFilters += "zh-rCN" }
     namespace = "com.junkfood.seal"
 }
 

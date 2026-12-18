@@ -125,7 +125,7 @@ fun YtdlpUpdateChannelDialog(modifier: Modifier = Modifier, onDismissRequest: ()
             }
         },
         dismissButton = { DismissButton { onDismissRequest() } },
-        title = { Text(text = stringResource(id = R.string.update)) },
+        title = { Text(text = stringResource(id = R.string.ytdlp_update_action)) },
         icon = { Icon(Icons.Outlined.SyncAlt, null) },
         text = {
             LazyColumn() {
@@ -144,16 +144,16 @@ fun YtdlpUpdateChannelDialog(modifier: Modifier = Modifier, onDismissRequest: ()
                     DialogSingleChoiceItem(
                         text = "yt-dlp",
                         selected = ytdlpUpdateChannel == YT_DLP_STABLE,
-                        label = "Stable",
+                        label = stringResource(R.string.ytdlp_stable),
                     ) {
                         ytdlpUpdateChannel = YT_DLP_STABLE
                     }
                 }
                 item {
                     DialogSingleChoiceItem(
-                        text = "yt-dlp-nightly-builds",
+                        text = "yt-dlp",
                         selected = ytdlpUpdateChannel == YT_DLP_NIGHTLY,
-                        label = "Nightly",
+                        label = stringResource(R.string.ytdlp_nightly),
                         labelContainerColor = MaterialTheme.colorScheme.tertiary,
                     ) {
                         ytdlpUpdateChannel = YT_DLP_NIGHTLY

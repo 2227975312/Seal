@@ -1,4 +1,4 @@
 <resources>
-    <string name="local_network_access">Local network access</string>
-    <string name="local_network_access_desc">Allow connections to proxies and media servers on your local network. Manage access in app permissions.</string>
+    <string name="local_network_access">局域网访问</string>
+    <string name="local_network_access_desc">允许连接局域网内的代理和媒体服务器。可在系统应用权限中管理。</string>
 </resources>
