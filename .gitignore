@@ -33,3 +33,12 @@ signing.properties
 *.jks
 *.keystore
 *.p12
+
+# --- local project documentation ---
+/AGENTS.md
+/BUILDING.md
+/CHANGELOG.md
+/MIGRATION_LOG.md
+/PLAN.md
+/REGRESSION.md
+/TODO.md
