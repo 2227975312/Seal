@@ -74,6 +74,7 @@ object NotificationUtil {
         val pendingIntent =
             taskId?.let {
                 Intent(context.applicationContext, NotificationActionReceiver::class.java)
+                    .setIdentifier(taskId)
                     .putExtra(TASK_ID_KEY, taskId)
                     .putExtra(NOTIFICATION_ID_KEY, notificationId)
                     .putExtra(ACTION_KEY, ACTION_CANCEL_TASK)
@@ -219,6 +220,7 @@ object NotificationUtil {
 
         val intent =
             Intent(context.applicationContext, NotificationActionReceiver::class.java)
+                .setIdentifier(taskId)
                 .putExtra(TASK_ID_KEY, taskId)
                 .putExtra(NOTIFICATION_ID_KEY, notificationId)
                 .putExtra(ACTION_KEY, ACTION_CANCEL_TASK)

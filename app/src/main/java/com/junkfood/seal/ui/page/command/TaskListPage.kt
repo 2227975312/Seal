@@ -58,7 +58,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.junkfood.seal.Downloader
+import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
+import com.junkfood.seal.ui.common.copyPlainText
+import org.koin.compose.koinInject
+import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
@@ -83,7 +87,11 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) {
+fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (String) -> Unit) {
+    val downloader = koinInject<DownloaderV2>()
+    val commands = downloader.getTaskStateMap().toMap().entries
+        .filter { it.key.type is Task.TypeInfo.CustomCommand }
+        .sortedBy { it.value.downloadState.toStatus() }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
 
@@ -123,28 +131,22 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
             contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(
-                Downloader.mutableTaskList.values.toList().sortedBy { it.state.toStatus() },
-                key = { it.toKey() },
-            ) {
-                it.run {
-                    CustomCommandTaskItem(
-                        status = state.toStatus(),
-                        progress =
-                            if (state is Downloader.CustomCommandTask.State.Running)
-                                state.progress / 100f
-                            else 0f,
-                        progressText = currentLine,
-                        url = url,
-                        templateName = template.name,
-                        onCancel = { onCancel() },
-                        onCopyError = { onCopyError(clipboardManager) },
-                        onRestart = { onRestart() },
-                        onCopyLog = { onCopyLog(clipboardManager) },
-                        onShowLog = { onNavigateToDetail(hashCode()) },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
+            items(commands, key = { it.key.id }) { (task, state) ->
+                val status = state.downloadState
+                val running = status as? Task.DownloadState.Running
+                CustomCommandTaskItem(
+                    status = status.toStatus(),
+                    progress = running?.progress ?: 0f,
+                    progressText = status.errorReport() ?: running?.progressText.orEmpty(),
+                    url = task.url,
+                    templateName = (task.type as Task.TypeInfo.CustomCommand).template.name,
+                    onCancel = { downloader.cancel(task) },
+                    onCopyError = { status.errorReport()?.let { clipboardManager.copyPlainText(it) } },
+                    onRestart = { downloader.restart(task) },
+                    onCopyLog = { clipboardManager.copyPlainText(state.commandLog) },
+                    onShowLog = { onNavigateToDetail(task.id) },
+                    modifier = Modifier.animateItem(),
+                )
             }
         }
     }
@@ -205,7 +207,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
                             FilledButtonWithIcon(
                                 onClick = {
                                     view.slightHapticFeedback()
-                                    Downloader.executeCommandWithUrl(url)
+                                    downloader.enqueue(TaskFactory.createCommand(url, template))
                                     onDismissRequest()
                                 },
                                 icon = Icons.Outlined.DownloadDone,
@@ -233,12 +235,16 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         )
 }
 
-private fun Downloader.CustomCommandTask.State.toStatus(): TaskStatus =
+internal fun Task.DownloadState.errorReport(): String? =
+    (this as? Task.DownloadState.Error)?.throwable?.let { it.message?.takeIf(String::isNotBlank) ?: it.toString() }
+
+private fun Task.DownloadState.toStatus(): TaskStatus =
     when (this) {
-        Downloader.CustomCommandTask.State.Canceled -> TaskStatus.CANCELED
-        Downloader.CustomCommandTask.State.Completed -> TaskStatus.FINISHED
-        is Downloader.CustomCommandTask.State.Error -> TaskStatus.ERROR
-        is Downloader.CustomCommandTask.State.Running -> TaskStatus.RUNNING
+        is Task.DownloadState.Canceled -> TaskStatus.CANCELED
+        is Task.DownloadState.Completed -> TaskStatus.FINISHED
+        is Task.DownloadState.Error -> TaskStatus.ERROR
+        is Task.DownloadState.Running -> TaskStatus.RUNNING
+        else -> TaskStatus.WAITING
     }
 
 @Composable

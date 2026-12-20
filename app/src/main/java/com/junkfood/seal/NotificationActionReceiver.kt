@@ -37,26 +37,13 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
         when (action) {
             ACTION_CANCEL_TASK -> {
                 val taskId = intent.getStringExtra(TASK_ID_KEY)
-                cancelTask(taskId, notificationId)
+                if (!taskId.isNullOrEmpty()) downloader.cancelRun(taskId)
             }
 
             ACTION_ERROR_REPORT -> {
                 val errorReport = intent.getStringExtra(ERROR_REPORT_KEY)
                 if (!errorReport.isNullOrEmpty()) copyErrorReport(errorReport, notificationId)
             }
-        }
-    }
-
-    private fun cancelTask(taskId: String?, notificationId: Int) {
-        if (taskId.isNullOrEmpty()) return
-        NotificationUtil.cancelNotification(notificationId)
-        val res = downloader.cancel(taskId)
-        if (res) {
-            Log.d(TAG, "Task (id:$taskId) was killed.")
-        } else {
-            // todo: reserved for custom commands
-            App.cancelProcess(taskId)
-            Downloader.onProcessCanceled(taskId)
         }
     }
 

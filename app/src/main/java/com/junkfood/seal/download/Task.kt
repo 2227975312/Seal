@@ -55,6 +55,7 @@ data class Task(
         val downloadState: DownloadState,
         val videoInfo: VideoInfo?,
         val viewState: ViewState,
+        @Transient val commandLog: String = "",
     )
 
     @Serializable
@@ -64,6 +65,7 @@ data class Task(
             val waitingForRetry: Boolean
             val job: Job
             val taskId: String
+            val runId: String
             val action: RestartableAction
         }
 
@@ -78,6 +80,7 @@ data class Task(
             @Transient override val job: Job = Job(),
             override val taskId: String,
             @Transient override val waitingForRetry: Boolean = false,
+            @Transient override val runId: String = "",
         ) : DownloadState, Cancelable {
             override val action: RestartableAction = RestartableAction.FetchInfo
         }
@@ -91,6 +94,7 @@ data class Task(
             val progress: Float = PROGRESS_INDETERMINATE,
             val progressText: String = "",
             @Transient override val waitingForRetry: Boolean = false,
+            @Transient override val runId: String = "",
         ) : DownloadState, Cancelable {
             override val action: RestartableAction = RestartableAction.Download
         }

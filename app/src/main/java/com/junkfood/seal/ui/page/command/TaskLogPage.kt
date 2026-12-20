@@ -1,6 +1,5 @@
 package com.junkfood.seal.ui.page.command
 
-import android.util.Log
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,18 +44,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.junkfood.seal.Downloader
+import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
+import com.junkfood.seal.ui.common.copyPlainText
+import org.koin.compose.koinInject
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.component.ButtonChip
 
-private const val TAG = "TaskLogPage"
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskLogPage(onNavigateBack: () -> Unit, taskHashCode: Int) {
-    Log.d(TAG, "TaskLogPage: $taskHashCode")
+fun TaskLogPage(onNavigateBack: () -> Unit, taskId: String) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val task = Downloader.mutableTaskList.values.find { it.hashCode() == taskHashCode } ?: return
+    val downloader = koinInject<DownloaderV2>()
+    val entry = downloader.getTaskStateMap().toMap().entries.singleOrNull {
+        it.key.id == taskId && it.key.type is Task.TypeInfo.CustomCommand
+    }
+    if (entry == null) {
+        LaunchedEffect(taskId) { onNavigateBack() }
+        return
+    }
+    val (task, details) = entry
+    val state = details.downloadState
     val clipboardManager = LocalClipboard.current.nativeClipboard
     var expandLog by remember { mutableStateOf(false) }
     Scaffold(
@@ -89,54 +97,49 @@ fun TaskLogPage(onNavigateBack: () -> Unit, taskHashCode: Int) {
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                 ) {
-                    task.run {
-                        ButtonChip(
-                            icon = Icons.Outlined.ContentCopy,
-                            label = stringResource(id = R.string.copy_log),
-                        ) {
-                            onCopyLog(clipboardManager)
-                        }
-                        if (state is Downloader.CustomCommandTask.State.Error)
-                            ButtonChip(
-                                icon = Icons.Outlined.ErrorOutline,
-                                label = stringResource(id = R.string.copy_error_report),
-                                iconColor = MaterialTheme.colorScheme.error,
-                            ) {
-                                onCopyError(clipboardManager)
-                            }
-                        if (state is Downloader.CustomCommandTask.State.Running)
-                            ButtonChip(
-                                icon = Icons.Outlined.Cancel,
-                                label = stringResource(id = R.string.cancel),
-                                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ) {
-                                onCancel()
-                            }
-                        if (
-                            state is Downloader.CustomCommandTask.State.Canceled ||
-                                state is Downloader.CustomCommandTask.State.Error
-                        )
-                            ButtonChip(
-                                icon = Icons.Outlined.RestartAlt,
-                                label = stringResource(id = R.string.restart),
-                            ) {
-                                onRestart()
-                            }
-                        if (!expandLog)
-                            ElevatedAssistChip(
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                                onClick = { expandLog = true },
-                                label = { Text(stringResource(id = R.string.expand)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.UnfoldMore,
-                                        null,
-                                        modifier =
-                                            Modifier.size(AssistChipDefaults.IconSize).rotate(90f),
-                                    )
-                                },
-                            )
+                    ButtonChip(
+                        icon = Icons.Outlined.ContentCopy,
+                        label = stringResource(id = R.string.copy_log),
+                    ) {
+                        clipboardManager.copyPlainText(details.commandLog)
                     }
+                    if (state is Task.DownloadState.Error)
+                        ButtonChip(
+                            icon = Icons.Outlined.ErrorOutline,
+                            label = stringResource(id = R.string.copy_error_report),
+                            iconColor = MaterialTheme.colorScheme.error,
+                        ) {
+                            state.errorReport()?.let { clipboardManager.copyPlainText(it) }
+                        }
+                    if (state is Task.DownloadState.Cancelable || state == Task.DownloadState.Idle)
+                        ButtonChip(
+                            icon = Icons.Outlined.Cancel,
+                            label = stringResource(id = R.string.cancel),
+                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) {
+                            downloader.cancel(task)
+                        }
+                    if (state is Task.DownloadState.Restartable)
+                        ButtonChip(
+                            icon = Icons.Outlined.RestartAlt,
+                            label = stringResource(id = R.string.restart),
+                        ) {
+                            downloader.restart(task)
+                        }
+                    if (!expandLog)
+                        ElevatedAssistChip(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            onClick = { expandLog = true },
+                            label = { Text(stringResource(id = R.string.expand)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.UnfoldMore,
+                                    null,
+                                    modifier =
+                                        Modifier.size(AssistChipDefaults.IconSize).rotate(90f),
+                                )
+                            },
+                        )
                 }
             }
         },
@@ -155,7 +158,7 @@ fun TaskLogPage(onNavigateBack: () -> Unit, taskHashCode: Int) {
                             }
                             .padding(top = 12.dp)
                             .padding(horizontal = 20.dp),
-                    text = task.output,
+                    text = details.commandLog,
                     style =
                         MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 )

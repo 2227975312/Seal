@@ -74,7 +74,8 @@ class AcceptanceTest : KoinComponent {
         val task = constructor.newInstance(url, Task.TypeInfo.URL, prefs, "alpha6") as Task
         val fetching = FetchingInfo::class.java.constructors.single { it.parameterCount == 2 }
             .newInstance(kotlinx.coroutines.Job(), task.id) as FetchingInfo
-        val state = Task.State(fetching, null, Task.ViewState(url = url))
+        val state = Task.State::class.java.constructors.single { it.parameterCount == 3 }
+            .newInstance(fetching, null, Task.ViewState(url = url)) as Task.State
         assertTrue(PreferenceUtil.encodeTaskListBackup(mapOf(task to state)).isSuccess)
         assertTrue(store.decodeString(TASK_LIST).orEmpty().contains("alpha6"))
     }
@@ -251,7 +252,14 @@ class AcceptanceTest : KoinComponent {
                 val streams = context.runTool("ffprobe", "-show_entries", "stream=codec_type", requireNotNull(path))
                 assertTrue(streams.contains("codec_type=video") && streams.contains("codec_type=audio"))
                 assertTrue(queue.remove(task))
-                Downloader.getInfoAndDownload(url + "sound.mp4", prefs.copy(extractAudio = true))
+                val audioTask = Task(url + "sound.mp4", preferences = prefs.copy(extractAudio = true))
+                queue.enqueue(audioTask)
+                await(90000) {
+                    val state = queue.getTaskStateMap()[audioTask]?.downloadState
+                    if (state is Task.DownloadState.Error) throw state.throwable
+                    state is Completed
+                }
+                assertTrue(queue.remove(audioTask))
                 val rows = withTimeout(90000) {
                     DatabaseUtil.getDownloadHistoryFlow().first { list ->
                         list.any { it.videoPath == path } && list.any { it.videoPath.startsWith(output.path + "/sound.") }
@@ -277,9 +285,16 @@ class AcceptanceTest : KoinComponent {
             queue.enqueue(task)
             await { partial.length() > 0 }
             val running = queue.getTaskStateMap().getValue(task).downloadState as Running
-            assertTrue(queue.cancel(task))
+            assertTrue(queue.cancelRun(running.runId))
+            assertFalse(queue.cancelRun(running.runId))
             withTimeout(15000) { running.job.join() }
             assertTrue(queue.getTaskStateMap().getValue(task).downloadState is Canceled)
+            queue.restart(task)
+            val restarted = queue.getTaskStateMap().getValue(task).downloadState as Running
+            assertNotEquals(running.runId, restarted.runId)
+            assertFalse(queue.cancelRun(running.runId))
+            assertTrue(restarted.job.isActive)
+            await { requestedOffset > 0 }
             assertTrue(queue.remove(task))
             delay(2200)
             assertFalse(queue.getTaskStateMap().containsKey(task))
@@ -317,7 +332,11 @@ class AcceptanceTest : KoinComponent {
             val queue = get<DownloaderV2>()
             val states = queue.getTaskStateMap()
             val tasks = (1..5).map { command("batch-$it") }
-            tasks.forEach { queue.enqueue(it) }
+            com.junkfood.seal.util.engineGate.update {
+                tasks.forEach { queue.enqueue(it) }
+                assertTrue(states.values.all { it.downloadState == Task.DownloadState.Idle })
+            }
+            await { states.values.count { it.downloadState is Running } == 2 }
             queue.enqueue(tasks.first())
             assertEquals(5, states.size)
             assertEquals(2, states.values.count { it.downloadState is Running })
@@ -334,6 +353,8 @@ class AcceptanceTest : KoinComponent {
                 }
             }
             tasks.forEachIndexed { i, task ->
+                val log = states.getValue(task).commandLog
+                assertTrue(log.contains("batch-${i + 1}.mp4"))
                 assertArrayEquals(bytes, File(directory, "batch-${i + 1}.mp4").readBytes())
                 assertTrue(queue.remove(task))
             }

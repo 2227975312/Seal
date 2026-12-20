@@ -8,11 +8,61 @@ import com.junkfood.seal.download.UpdateInterval
 import com.junkfood.seal.download.ownedBy
 import com.junkfood.seal.download.restartState
 import com.junkfood.seal.util.containsArchiveEntry
+import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.TaskFactory
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.EngineGate
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Job
 import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadQueueTest {
+    @Test fun commandUsesExistingIdentityAndKeepsLogsOutOfBackup() {
+        val urls = "https://example.test/a?x=1#q\nhttps://example.test/b"
+        val template = CommandTemplate(1, "测试 / %", "--version")
+        val task = TaskFactory.createCommand(urls, template, DownloadPreferences.EMPTY)
+        assertEquals(Task(urls, TypeInfo.CustomCommand(template), DownloadPreferences.EMPTY), task)
+        val state = Task.State(Idle, null, Task.ViewState(url = urls), commandLog = "private-output")
+        val backup = Json.encodeToString(state)
+        assertFalse(backup.contains("private-output"))
+        assertEquals("", Json.decodeFromString<Task.State>(backup).commandLog)
+    }
+
+    @Test fun updateWaitsForAllReadersAndReleasesOnFailure() = runBlocking {
+        val gate = EngineGate()
+        assertTrue(gate.tryEnter())
+        assertTrue(gate.tryEnter())
+        val update = async(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { gate.update { error("failed") } }
+        }
+        gate.leave()
+        assertFalse(update.isCompleted)
+        gate.leave()
+        assertTrue(update.await().isFailure)
+        gate.read { assertTrue(gate.tryEnter()) }
+        gate.leave()
+    }
+
+    @Test fun canceledUpdateResumesWaitingReaders() = runBlocking {
+        val gate = EngineGate()
+        val update = launch(start = CoroutineStart.UNDISPATCHED) {
+            gate.update { awaitCancellation() }
+        }
+        assertFalse(gate.tryEnter())
+        val reader = async(start = CoroutineStart.UNDISPATCHED) { gate.read { 42 } }
+        assertFalse(reader.isCompleted)
+        update.cancelAndJoin()
+        assertEquals(42, reader.await())
+        assertEquals(1, gate.update { 1 })
+    }
+
     @Test fun retryCommandAlwaysStartsFromIdle() {
         val command = TypeInfo.CustomCommand(CommandTemplate(1, "test", "--version"))
         assertSame(Idle, restartState(Download, command, false))

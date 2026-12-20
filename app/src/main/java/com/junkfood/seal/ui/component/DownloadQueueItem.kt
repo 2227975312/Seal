@@ -144,6 +144,7 @@ fun TaskItemPreview() {
 
 enum class TaskStatus {
     RUNNING,
+    WAITING,
     ERROR,
     CANCELED,
     FINISHED,
@@ -178,7 +179,7 @@ fun CustomCommandTaskItem(
                 when (status) {
                     TaskStatus.FINISHED -> greenScheme.primary
                     TaskStatus.CANCELED -> onSurfaceVariant
-                    TaskStatus.RUNNING -> primary
+                    TaskStatus.WAITING, TaskStatus.RUNNING -> primary
                     TaskStatus.ERROR -> error.harmonizeWithPrimary()
                 }
             }
@@ -189,7 +190,7 @@ fun CustomCommandTaskItem(
                     /*            when (status) {
                         TaskStatus.FINISHED -> greenScheme.primaryContainer
                         TaskStatus.CANCELED -> surfaceVariant.copy(alpha = alpha)
-                        TaskStatus.RUNNING -> tertiaryContainer.copy(alpha = alpha)
+                        TaskStatus.WAITING, TaskStatus.RUNNING -> tertiaryContainer.copy(alpha = alpha)
                         TaskStatus.ERROR -> errorContainer.copy(alpha = alpha)
                     }*/
                     surfaceContainerLow.harmonizeWith(other = accentColor)
@@ -212,6 +213,7 @@ fun CustomCommandTaskItem(
                     when (status) {
                         TaskStatus.FINISHED -> R.string.status_completed
                         TaskStatus.CANCELED -> R.string.status_canceled
+                        TaskStatus.WAITING -> R.string.status_enqueued
                         TaskStatus.RUNNING -> R.string.status_downloading
                         TaskStatus.ERROR -> R.string.status_error
                     }
@@ -241,7 +243,7 @@ fun CustomCommandTaskItem(
                             )
                         }
 
-                        TaskStatus.RUNNING -> {
+                        TaskStatus.WAITING, TaskStatus.RUNNING -> {
                             val animatedProgress by
                                 animateFloatAsState(
                                     targetValue = progress,
@@ -332,7 +334,7 @@ fun CustomCommandTaskItem(
                         ) {
                             onCopyError()
                         }
-                    if (status == TaskStatus.RUNNING)
+                    if (status == TaskStatus.RUNNING || status == TaskStatus.WAITING)
                         FlatButtonChip(
                             icon = Icons.Outlined.Cancel,
                             label = stringResource(id = R.string.cancel),

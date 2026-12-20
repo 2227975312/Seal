@@ -18,7 +18,7 @@ import androidx.core.content.getSystemService
 import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.DownloaderV2Impl
-import com.junkfood.seal.ui.page.download.HomePageViewModel
+import com.junkfood.seal.util.engineGate
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.page.settings.directory.Directory
 import com.junkfood.seal.ui.page.settings.network.CookiesViewModel
@@ -67,7 +67,6 @@ class App : Application() {
                 module {
                     single<DownloaderV2> { DownloaderV2Impl(androidContext()) }
                     viewModel { DownloadDialogViewModel(downloader = get()) }
-                    viewModel { HomePageViewModel() }
                     viewModel { CookiesViewModel() }
                     viewModel { VideoListViewModel() }
                 }
@@ -126,10 +125,10 @@ class App : Application() {
 
         suspend fun awaitInitialization() = initialization.await()
 
-        suspend inline fun <T> runAfterInitialization(block: () -> T): Result<T> =
+        internal suspend fun <T> runAfterInitialization(block: suspend () -> T): Result<T> =
             try {
                 awaitInitialization()
-                Result.success(block())
+                Result.success(engineGate.read(block))
             } catch (e: CancellationException) {
                 throw e
             } catch (th: Throwable) {

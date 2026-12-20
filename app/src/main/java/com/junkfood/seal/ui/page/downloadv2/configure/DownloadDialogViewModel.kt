@@ -10,6 +10,7 @@ import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import kotlinx.coroutines.Dispatchers
@@ -192,13 +193,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         template: CommandTemplate,
         preferences: DownloadPreferences,
     ) {
-        val task =
-            Task(
-                url = url,
-                type = Task.TypeInfo.CustomCommand(template = template),
-                preferences = preferences,
-            )
-        downloader.enqueue(task)
+        downloader.enqueue(TaskFactory.createCommand(url, template, preferences))
     }
 
     private fun hideDialog() {
@@ -225,6 +220,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun cancel(): Boolean {
         return when (val state = sheetState) {
             is SheetState.Loading -> {
+                // The job may still be waiting for an engine update, before a process exists.
+                state.job.cancel()
                 App.cancelProcess(state.taskKey, state.job)
             }
             else -> false

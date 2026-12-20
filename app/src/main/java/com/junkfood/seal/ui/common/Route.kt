@@ -29,7 +29,7 @@ object Route {
     const val SUBTITLE_PREFERENCES = "subtitle_preferences"
     const val TROUBLESHOOTING = "troubleshooting"
 
-    const val TASK_HASHCODE = "task_hashcode"
+    const val TASK_ID = "task_id"
     const val TEMPLATE_ID = "template_id"
 }
 

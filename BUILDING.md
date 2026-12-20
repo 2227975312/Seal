@@ -23,7 +23,9 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 ## 下载模块维护
 
-旧版 `Downloader` 和新版 `DownloaderV2Impl` 分别负责界面状态、通知和任务调度。两者通过 `util/DownloadEngine.kt` 调用 yt-dlp，执行播放列表解析、视频信息获取、媒体下载和自定义命令。新版队列的并发上限和自动重试仍由 `DownloaderV2Impl` 管理。
+主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。配置页可直接调用 `util/DownloadEngine.kt` 预览格式或播放列表。确认后由 `DownloaderV2Impl` 调度解析与下载，管理并发、重试、通知和队列快照。自定义命令用 `TaskFactory.createCommand` 构建，不自动重试。
+
+命令详情按 `Task.id` 定位，导航时对 ID 做 URI 编码。每轮执行用独立的 `runId` 标识原生进程和取消通知。运行标识和完整命令日志仅保留在内存中。更新 yt-dlp 时，`util/EngineGate.kt` 等待队列和配置页释放引擎，更新结束后恢复调度。新增引擎调用时注意避免在更新内部再次申请读权限。
 
 | 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/util/`） |
 | --- | --- |

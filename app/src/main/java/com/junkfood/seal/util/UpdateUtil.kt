@@ -67,23 +67,25 @@ object UpdateUtil {
     suspend fun updateYtDlp(): YoutubeDL.UpdateStatus? =
         withContext(Dispatchers.IO) {
             App.awaitInitialization()
-            val channel = YT_DLP_UPDATE_CHANNEL.getInt()
-            val mirror =
-                if (GITHUB_MIRROR_ENABLED.getBoolean()) {
-                    GITHUB_MIRROR.getString().toMirrorPrefix().ifEmpty { DEFAULT_GITHUB_MIRROR }
-                } else {
-                    ""
-                }
+            engineGate.update {
+                val channel = YT_DLP_UPDATE_CHANNEL.getInt()
+                val mirror =
+                    if (GITHUB_MIRROR_ENABLED.getBoolean()) {
+                        GITHUB_MIRROR.getString().toMirrorPrefix().ifEmpty { DEFAULT_GITHUB_MIRROR }
+                    } else {
+                        ""
+                    }
 
-            val status =
-                if (mirror.isEmpty()) {
-                    updateYtDlpWithYoutubeDL(channel)
-                } else {
-                    updateYtDlpWithMirror(channel, mirror)
-                }
+                val status =
+                    if (mirror.isEmpty()) {
+                        updateYtDlpWithYoutubeDL(channel)
+                    } else {
+                        updateYtDlpWithMirror(channel, mirror)
+                    }
 
-            YT_DLP_UPDATE_TIME.updateLong(System.currentTimeMillis())
-            status
+                YT_DLP_UPDATE_TIME.updateLong(System.currentTimeMillis())
+                status
+            }
         }
 
     private fun updateYtDlpWithYoutubeDL(channel: Int): YoutubeDL.UpdateStatus? {

@@ -153,16 +153,18 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                 animatedComposableVariant(Route.TASK_LIST) {
                     TaskListPage(
                         onNavigateBack = onNavigateBack,
-                        onNavigateToDetail = { navController.navigate(Route.TASK_LOG id it) },
+                        onNavigateToDetail = {
+                            navController.navigate("${Route.TASK_LOG}/${android.net.Uri.encode(it)}")
+                        },
                     )
                 }
                 slideInVerticallyComposable(
-                    Route.TASK_LOG arg Route.TASK_HASHCODE,
-                    arguments = listOf(navArgument(Route.TASK_HASHCODE) { type = NavType.IntType }),
+                    Route.TASK_LOG arg Route.TASK_ID,
+                    arguments = listOf(navArgument(Route.TASK_ID) { type = NavType.StringType }),
                 ) {
                     TaskLogPage(
                         onNavigateBack = onNavigateBack,
-                        taskHashCode = it.arguments?.getInt(Route.TASK_HASHCODE) ?: -1,
+                        taskId = it.arguments?.getString(Route.TASK_ID).orEmpty(),
                     )
                 }
 

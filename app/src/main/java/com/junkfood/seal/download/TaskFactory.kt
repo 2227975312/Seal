@@ -1,5 +1,6 @@
 package com.junkfood.seal.download
 
+import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.util.DownloadPreferences
 import androidx.annotation.CheckResult
 import com.junkfood.seal.download.Task.DownloadState.Idle
@@ -11,6 +12,12 @@ import com.junkfood.seal.util.VideoInfo
 import kotlin.math.roundToInt
 
 object TaskFactory {
+    fun createCommand(
+        url: String,
+        template: CommandTemplate,
+        preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
+    ) = Task(url, Task.TypeInfo.CustomCommand(template), preferences)
+
     /**
      * @return A [TaskWithState] with extra configurations made by user in the custom format
      *   selection page
