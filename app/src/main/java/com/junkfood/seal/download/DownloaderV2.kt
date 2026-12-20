@@ -1,15 +1,10 @@
 package com.junkfood.seal.download
 
-import com.junkfood.seal.util.DownloadEngine
-import com.junkfood.seal.util.engineGate
-import java.util.UUID
-import android.app.PendingIntent
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.junkfood.seal.App
-import com.junkfood.seal.R
 import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
@@ -21,31 +16,20 @@ import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
 import com.junkfood.seal.download.Task.TypeInfo
-import com.junkfood.seal.util.FileUtil
-import com.junkfood.seal.util.NotificationUtil
+import com.junkfood.seal.util.DownloadEngine
 import com.junkfood.seal.util.PreferenceUtil
-import com.yausername.youtubedl_android.YoutubeDL
-import kotlin.collections.component1
-import kotlin.collections.component2
-import kotlin.collections.set
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.channels.Channel
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.QUEUE_LIMIT
 import com.junkfood.seal.util.QUEUE_RETRY
-import kotlinx.coroutines.delay
+import com.junkfood.seal.util.engineGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
-
-
-internal fun queueLimit(value: Int) = value.coerceIn(1, 5)
 
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
@@ -111,51 +95,26 @@ internal class UpdateInterval(private val millis: Long) {
     }
 }
 
-class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComponent {
+class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val taskStateMap = mutableStateMapOf<Task, Task.State>()
-    private val checkpoints = Channel<Unit>(Channel.CONFLATED)
-    private val progressBackup = UpdateInterval(4000)
+    private val notifications = QueueNotifications(AndroidQueueNotifications(appContext)::send)
+    private val scheduler = QueueScheduler(scope, engineGate, ::refreshLimit, ::runTask)
+    private val retry =
+        DownloadRetry({ QUEUE_RETRY.getBoolean() }, { PreferenceUtil.isNetworkAvailableForDownload() })
+    private val snapshots =
+        QueueSnapshots(PreferenceUtil::decodeTaskListBackup) { PreferenceUtil.encodeTaskListBackup(it) }
 
     init {
         scope.launch {
-            enqueueFromBackup()
-            for (signal in checkpoints) {
-                val snapshot = synchronized(this@DownloaderV2Impl) { taskStateMap.toMap() }
-                PreferenceUtil.encodeTaskListBackup(snapshot.filterValues { it.downloadState !is Completed })
-            }
+            snapshots.run(::restore) { synchronized(this@DownloaderV2Impl) { taskStateMap.toMap() } }
         }
     }
 
-    private fun enqueueFromBackup() {
-        val taskList =
-            PreferenceUtil.decodeTaskListBackup()
-                .filter { it.value.downloadState !is Completed }
-                .mapValues { (_, state) ->
-                    val preState = state.downloadState
-                    val downloadState =
-                        when (preState) {
-                            is FetchingInfo,
-                            Idle -> {
-                                Canceled(action = FetchInfo)
-                            }
-                            is Running -> {
-                                Canceled(action = Download, progress = preState.progress)
-                            }
-
-                            ReadyWithInfo -> {
-                                Canceled(action = Download, progress = null)
-                            }
-                            else -> {
-                                preState
-                            }
-                        }
-                    state.copy(downloadState = downloadState)
-                }
-        synchronized(this) {
-            taskList.forEach { (task, state) ->
-                if (findExisting(task) == null) taskStateMap[task] = state
-            }
+    @Synchronized
+    private fun restore(tasks: Map<Task, Task.State>) {
+        tasks.forEach { (task, state) ->
+            if (findExisting(task) == null) taskStateMap[task] = state
         }
     }
 
@@ -196,7 +155,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun cancelRunning(task: Task, active: DownloadState.Cancelable): Boolean {
         if (active.waitingForRetry) active.job.cancel()
         else if (!App.cancelProcess(active.runId, active.job)) return false
-        NotificationUtil.cancelNotification(task.notificationId)
+        notifications.cancel(task)
         return true
     }
 
@@ -236,51 +195,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         schedule()
     }
 
-    private val Task.notificationId: Int get() = id.hashCode()
-
     @Synchronized
     override fun refreshLimit() = schedule()
 
-    private var waitingForUpdate = false
-
-    // Called under the queue lock only on lifecycle transitions, never on progress.
     private fun schedule() {
-        var active = taskStateMap.values.count { it.downloadState is DownloadState.Cancelable }
-        val limit = queueLimit(QUEUE_LIMIT.getInt())
-        while (active < limit) {
-            val (task, state) = taskStateMap.entries
-                .filter { it.value.downloadState == ReadyWithInfo || it.value.downloadState == Idle }
-                .minWithOrNull(compareBy({ it.value.downloadState }, { it.key.timeCreated })) ?: break
-            // Reserve the engine through retries, including the gap between fetch and download.
-            if (!engineGate.tryEnter()) {
-                if (!waitingForUpdate) {
-                    waitingForUpdate = true
-                    scope.launch {
-                        engineGate.awaitAvailable()
-                        synchronized(this@DownloaderV2Impl) {
-                            waitingForUpdate = false
-                            schedule()
-                        }
-                    }
-                }
-                break
-            }
-            val runId = UUID.randomUUID().toString()
-            val fetch = task.type !is TypeInfo.CustomCommand &&
-                (state.downloadState == Idle || state.videoInfo == null)
-            val job = scope.launch(start = CoroutineStart.LAZY) {
-                runTask(task, state, fetch, coroutineContext.job, runId)
-            }
-            job.invokeOnCompletion { engineGate.leave() }
-            val running =
-                if (fetch) FetchingInfo(job, task.id, runId = runId)
-                else Running(job, task.id, runId = runId)
-            taskStateMap[task] = state.copy(downloadState = running)
-            active++
-            job.start()
-        }
-        if (active > 0) App.startService(this) else App.stopService(this)
-        checkpoints.trySend(Unit)
+        if (scheduler.schedule(taskStateMap, QUEUE_LIMIT.getInt())) App.startService(this)
+        else App.stopService(this)
+        snapshots.request()
     }
 
     private suspend fun runTask(
@@ -293,7 +214,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val custom = task.type as? TypeInfo.CustomCommand
         val output = if (custom != null) StringBuilder() else null
         val ui = UpdateInterval(150)
-        val notification = UpdateInterval(750)
+        val notifyProgress = notifications.progress(task, state.viewState.title, runId)
         val progress: (Float, Long, String) -> Unit = { percent, _, text ->
             synchronized(this) {
                 val current = taskStateMap[task]
@@ -306,21 +227,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         commandLog = output?.toString().orEmpty(),
                         downloadState = running.copy(progress = percent / 100f, progressText = text)
                     )
-                    if (progressBackup.due(now)) checkpoints.trySend(Unit)
-                    if (notification.due(now)) {
-                        if (custom == null) {
-                            NotificationUtil.notifyProgress(
-                                notificationId = task.notificationId, progress = percent.toInt(),
-                                text = text, title = state.viewState.title, taskId = runId,
-                            )
-                        } else {
-                            NotificationUtil.makeNotificationForCustomCommand(
-                                notificationId = task.notificationId, taskId = runId,
-                                progress = percent.toInt(), templateName = custom.template.name,
-                                taskUrl = task.url, text = text,
-                            )
-                        }
-                    }
+                    snapshots.progress(now)
+                    notifyProgress(now, percent, text)
                 }
             }
         }
@@ -353,33 +261,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             }
         }
 
-        suspend fun runWithRetry(): Task.State {
-            val action = if (fetch) FetchInfo else Download
-            var retries = 0
-            while (true) {
-                try {
-                    return attempt()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: YoutubeDL.CanceledException) {
-                    return state.copy(downloadState = Canceled(action))
-                } catch (e: Exception) {
-                    val wait = if (custom == null && QUEUE_RETRY.getBoolean()) {
-                        retryDelayMillis(e.message, retries)
-                    } else null
-                    if (wait == null) return state.copy(downloadState = Error(e, action))
-                    retries++
-                    setRetryWait(task, job, true)
-                    delay(wait)
-                    if (!QUEUE_RETRY.getBoolean() || !PreferenceUtil.isNetworkAvailableForDownload()) {
-                        return state.copy(downloadState = Error(e, action))
-                    }
-                    setRetryWait(task, job, false)
-                }
-            }
-        }
-
-        val result = runWithRetry()
+        val result =
+            retry.run(state, fetch, custom != null, { setRetryWait(task, job, it) }, ::attempt)
         synchronized(this) {
             if (!taskStateMap[task]?.downloadState.ownedBy(job)) return
             val error = result.downloadState as? Error
@@ -391,16 +274,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 )
             } else result
             schedule()
-            when (val end = result.downloadState) {
-                is Error -> NotificationUtil.notifyError(
-                    title = state.viewState.title,
-                    textId = classifyFailure(end.throwable.message).messageId,
-                    notificationId = task.notificationId,
-                    report = end.throwable.stackTraceToString(),
-                )
-                is Completed -> task.finish(state.viewState, end.filePath)
-                else -> Unit
-            }
+            notifications.finish(task, state.viewState.title, result.downloadState)
         }
     }
 
@@ -415,29 +289,5 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             else -> throw CancellationException()
         }
         taskStateMap[task] = current.copy(downloadState = updated)
-    }
-
-    private fun Task.finish(viewState: Task.ViewState, path: String?) {
-        val text =
-            appContext.getString(
-                if (path == null) R.string.status_completed
-                else R.string.download_finish_notification
-            )
-        FileUtil.createIntentForOpeningFile(path).run {
-            NotificationUtil.finishNotification(
-                notificationId,
-                title = viewState.title,
-                text = text,
-                intent =
-                    if (this != null)
-                        PendingIntent.getActivity(
-                            appContext,
-                            0,
-                            this,
-                            PendingIntent.FLAG_IMMUTABLE,
-                        )
-                    else null,
-            )
-        }
     }
 }

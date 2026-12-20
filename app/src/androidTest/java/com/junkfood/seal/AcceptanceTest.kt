@@ -276,6 +276,24 @@ class AcceptanceTest : KoinComponent {
         }
     }
 
+    // Host expands the system notification and taps its cancel action during this phase.
+    @Test fun cancelFromShade() = runBlocking {
+        withServer(slow = true) {
+            val task = command("shade")
+            val queue = get<DownloaderV2>()
+            val states = queue.getTaskStateMap()
+            queue.enqueue(task)
+            await { File(directory, "shade.mp4.part").length() > 0 }
+            val running = states.getValue(task).downloadState as Running
+            await(90000) { states[task]?.downloadState is Canceled }
+            withTimeout(15000) { running.job.join() }
+            assertFalse(queue.cancelRun(running.runId))
+            await { PreferenceUtil.decodeTaskListBackup()[task]?.downloadState is Canceled }
+            assertTrue(queue.remove(task))
+            await { PreferenceUtil.decodeTaskListBackup().isEmpty() }
+        }
+    }
+
     @Test fun cancelRunning() = runBlocking {
         withServer(slow = true) {
             val task = command("cancel-running")

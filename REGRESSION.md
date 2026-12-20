@@ -1,5 +1,17 @@
 # 回归验收 · 2.0.0-alpha.7
 
+## 2026-12-20 下载队列组件拆分
+
+Windows、JDK 21、Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 通过。JVM 共 30 项通过，其中 `QueueComponentsTest` 新增 6 项，覆盖调度与更新互斥、分阶段重试和网络复查、快照恢复与合并写入、进度通知节流和运行标识。
+
+使用全新 Android 17 x86_64 临时模拟器（16 KB 内存页），仅安装当前 Debug 及测试包，写入独立测试所需标记。下载使用回环 HTTP 服务。
+
+- `batch`、`cancelRunning` 通过。更新期间等待，释放后并发上限为 2，5 份命令输出与样本一致。重复和过期取消无效，移除后任务未恢复。
+- `transientServerFailure`、`realMedia` 通过。HTTP 503 等待中可取消，服务恢复后自动重试成功。视频和仅音频文件及历史检查通过。
+- `cancelFromShade` 通过。在系统通知栏点击命令下载的「取消」，进度通知消失，任务协程结束，界面读取的任务状态和快照均为已取消。未单独检查应用内页面渲染。
+- `corruptBackup` 通过。运行 `interruptTransfer` 等待快照落盘后强停，仪器进程按预期中断。`recoverTransfer` 通过，恢复为已取消，从原偏移续传，最终文件逐字节一致。
+- `ExampleInstrumentedTest` 9 项通过。本轮未复测跨版本升级、长时间后台传输、Release 或 ARM64 真机。
+
 ## 2026-12-20 下载调度迁移
 
 在 Windows 上用 JDK 21、Gradle Wrapper 和离线依赖构建 Debug 及测试 APK。24 个 JVM 测试通过，包含命令身份和日志序列化、并发读、更新失败及取消后恢复。模拟器使用 Android 17（API 37）、x86_64、16 KB 内存页和本地回环服务。
@@ -82,6 +94,8 @@ function Invoke-SealPhase([string]$Phase) {
 3. 依次执行 verifyUpgrade、corruptBackup、batch、backgroundTransfer。后台阶段按 Home，观察服务和临时文件。等待每个阶段通过后再继续。
 4. 运行 interruptTransfer，在另一个终端确认 `adb -s emulator-5582 shell run-as com.junkfood.seal.debug test -s files/ready-to-resume` 成功后，在 90 秒内执行 `adb -s emulator-5582 shell am force-stop com.junkfood.seal.debug`。再执行 recoverTransfer。
 5. 运行 cancelRunning 和 transientServerFailure。仅在临时实例上为调试应用允许文件管理权限后运行 realMedia。每次完整复测使用新的临时实例，避免已有下载文件影响结果。
+
+6. 验证通知时，在临时实例授予调试应用通知权限，确认应用通知开关已开启。运行 `Invoke-SealPhase cancelFromShade`，在 90 秒内展开标题含 `shade.mp4` 的命令通知并点击「取消」。确认通知消失且仪器测试通过。
 
 ## 尚未覆盖
 

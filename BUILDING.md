@@ -23,7 +23,16 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 ## 下载模块维护
 
-主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。配置页可直接调用 `util/DownloadEngine.kt` 预览格式或播放列表。确认后由 `DownloaderV2Impl` 调度解析与下载，管理并发、重试、通知和队列快照。自定义命令用 `TaskFactory.createCommand` 构建，不自动重试。
+主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。配置页可直接调用 `util/DownloadEngine.kt` 预览格式或播放列表。确认后由 `DownloaderV2Impl` 管理任务状态、取消和重启，并调用引擎解析与下载。`download/` 下的四个组件可通过 `QueueComponentsTest` 分别验证。
+
+| 组件 | 维护要点 |
+| --- | --- |
+| `QueueScheduler.kt` | 在队列锁内分配名额，先登记运行标识再启动任务，任务结束时释放引擎。 |
+| `DownloadRetry.kt` | 每阶段独立计数，按 `DownloadFailure.kt` 判断错误，等待后复查开关和网络。 |
+| `QueueSnapshots.kt` | 先恢复再合并写入请求，进度快照间隔 4 秒。锁内复制状态，锁外读写偏好。 |
+| `QueueNotifications.kt` | 每轮独立限制进度通知频率，绑定本轮取消操作，由 Android 适配器调用 `NotificationUtil`。 |
+
+自定义命令用 `TaskFactory.createCommand` 构建，不自动重试。
 
 命令详情按 `Task.id` 定位，导航时对 ID 做 URI 编码。每轮执行用独立的 `runId` 标识原生进程和取消通知。运行标识和完整命令日志仅保留在内存中。更新 yt-dlp 时，`util/EngineGate.kt` 等待队列和配置页释放引擎，更新结束后恢复调度。新增引擎调用时注意避免在更新内部再次申请读权限。
 
