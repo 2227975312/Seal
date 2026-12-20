@@ -80,6 +80,7 @@ import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.TaskStatus
 import com.junkfood.seal.ui.page.settings.command.CommandTemplateDialog
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.TEMPLATE_ID
 import com.junkfood.seal.util.matchUrlFromString
@@ -89,7 +90,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (String) -> Unit) {
     val downloader = koinInject<DownloaderV2>()
-    val commands = downloader.getTaskStateMap().toMap().entries
+    val tasks by downloader.taskStates.collectAsStateWithLifecycle()
+    val commands = tasks.entries
         .filter { it.key.type is Task.TypeInfo.CustomCommand }
         .sortedBy { it.value.downloadState.toStatus() }
     val scope = rememberCoroutineScope()
@@ -166,14 +168,9 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (String) -> Uni
                 var showTemplateCreatorDialog by remember { mutableStateOf(false) }
                 var showTemplateEditorDialog by remember { mutableStateOf(false) }
 
-                val template by
-                    remember(
-                        showTemplateCreatorDialog,
-                        showTemplateSelectionDialog,
-                        showTemplateEditorDialog,
-                    ) {
-                        mutableStateOf(PreferenceUtil.getTemplate())
-                    }
+                val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
+                val selectedId = TEMPLATE_ID.getInt()
+                val template = templates.find { it.id == selectedId }
 
                 var url by remember { mutableStateOf("") }
 
@@ -205,7 +202,9 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (String) -> Uni
                         }
                         item {
                             FilledButtonWithIcon(
+                                enabled = template != null,
                                 onClick = {
+                                    if (template == null) return@FilledButtonWithIcon
                                     view.slightHapticFeedback()
                                     downloader.enqueue(TaskFactory.createCommand(url, template))
                                     onDismissRequest()
@@ -222,10 +221,10 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (String) -> Uni
                 if (showTemplateCreatorDialog) {
                     CommandTemplateDialog(
                         onDismissRequest = { showTemplateCreatorDialog = false },
-                        confirmationCallback = { scope.launch { TEMPLATE_ID.updateInt(it) } },
+                        confirmationCallback = { TEMPLATE_ID.updateInt(it) },
                     )
                 }
-                if (showTemplateEditorDialog) {
+                if (showTemplateEditorDialog && template != null) {
                     CommandTemplateDialog(
                         commandTemplate = template,
                         onDismissRequest = { showTemplateEditorDialog = false },
@@ -251,7 +250,7 @@ private fun Task.DownloadState.toStatus(): TaskStatus =
 fun ColumnScope.TaskCreatorDialogContent(
     url: String,
     onValueChange: (String) -> Unit = {},
-    template: CommandTemplate,
+    template: CommandTemplate?,
     onTemplateSelectionClicked: () -> Unit = {},
     onNewTemplateClicked: () -> Unit = {},
     onEditClicked: () -> Unit = {},
@@ -301,16 +300,18 @@ fun ColumnScope.TaskCreatorDialogContent(
         item {
             OutlinedButtonChip(
                 icon = Icons.Outlined.Code,
-                label = template.name,
+                label = template?.name ?: stringResource(R.string.template_selection),
                 onClick = onTemplateSelectionClicked,
             )
         }
-        item {
-            OutlinedButtonChip(
-                icon = Icons.Outlined.Edit,
-                label = stringResource(id = R.string.edit_template, template.name),
-                onClick = onEditClicked,
-            )
+        if (template != null) {
+            item {
+                OutlinedButtonChip(
+                    icon = Icons.Outlined.Edit,
+                    label = stringResource(id = R.string.edit_template, template.name),
+                    onClick = onEditClicked,
+                )
+            }
         }
         item {
             OutlinedButtonChip(

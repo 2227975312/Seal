@@ -56,17 +56,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -121,10 +117,6 @@ import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.getErrorReport
 import com.junkfood.seal.util.makeToast
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -210,7 +202,7 @@ fun DownloadPageV2(
 
     DownloadPageImplV2(
         modifier = modifier,
-        taskDownloadStateMap = downloader.getTaskStateMap(),
+        taskDownloadStateMap = downloader.taskStates.collectAsStateWithLifecycle().value,
         downloadCallback = {
             view.slightHapticFeedback()
             dialogViewModel.postAction(Action.ShowSheet())
@@ -316,15 +308,15 @@ private const val HeaderSpacingDp = 28
 @Composable
 fun DownloadPageImplV2(
     modifier: Modifier = Modifier,
-    taskDownloadStateMap: SnapshotStateMap<Task, Task.State>,
+    taskDownloadStateMap: Map<Task, Task.State>,
     downloadCallback: () -> Unit = {},
     onMenuOpen: (() -> Unit) = {},
     onActionPost: (Task, UiAction) -> Unit,
 ) {
     var activeFilter by remember { mutableStateOf(Filter.All) }
-    val filteredMap by
-        remember(activeFilter) {
-            derivedStateOf { taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) } }
+    val filteredMap =
+        remember(activeFilter, taskDownloadStateMap) {
+            taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) }
         }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -342,9 +334,9 @@ fun DownloadPageImplV2(
         }
     }
 
-    LaunchedEffect(selectedTask, taskDownloadStateMap.size) {
+    LaunchedEffect(selectedTask, taskDownloadStateMap.contains(selectedTask)) {
         if (!taskDownloadStateMap.contains(selectedTask)) {
-            selectedTask == null
+            selectedTask = null
         }
     }
 
@@ -726,86 +718,43 @@ fun SubHeader(
 }
 
 internal class DownloadPageV2Test {
-    private val mockDownloader =
-        object : DownloaderV2 {
-            private val map = mutableStateMapOf<Task, Task.State>()
-
-            init {
-                val viewState =
-                    Task.ViewState(title = "Sample title", uploader = "dummy video uploader")
-                val list =
-                    listOf(
-                        Task.State(Idle, null, viewState),
-                        Task.State(Canceled(Task.RestartableAction.Download), null, viewState),
-                        Task.State(Completed(null), null, viewState),
-                    )
-                map.run {
-                    repeat(9) {
-                        put(Task(url = "$it", preferences = PreferencesMock), list[it % 3])
-                    }
-                }
-                val scope = CoroutineScope(SupervisorJob())
-
-                scope.launch(Dispatchers.Default) {
-                    while (true) {
-                        delay(1000)
-                        val newEntries =
-                            map.toMap().map { (task, state) ->
-                                val newDownloadState =
-                                    when (state.downloadState) {
-                                        is Canceled -> Idle
-                                        is Completed -> Idle
-                                        is Error -> Idle
-                                        is FetchingInfo -> ReadyWithInfo
-                                        Idle -> FetchingInfo(Job(), task.id)
-                                        ReadyWithInfo -> Running(Job(), task.id)
-                                        is Running -> {
-                                            val preState: Running = state.downloadState
-                                            if (preState.progress >= 1f) Completed(null)
-                                            else preState.copy(progress = preState.progress + 0.1f)
-                                        }
-                                    }
-                                task to state.copy(downloadState = newDownloadState)
-                            }
-                        Snapshot.withMutableSnapshot {
-                            newEntries.forEach { (task, state) ->
-                                delay(100)
-                                map[task] = state
-                            }
-                        }
-                    }
-                }
-            }
-
-            override fun getTaskStateMap(): SnapshotStateMap<Task, Task.State> {
-                return map
-            }
-
-            override fun cancel(task: Task): Boolean {
-                return false
-            }
-
-            override fun restart(task: Task) {}
-
-            override fun enqueue(task: Task) {}
-
-            override fun enqueue(task: Task, state: Task.State) {}
-
-            override fun remove(task: Task): Boolean {
-                return true
-            }
-        }
-
     @Composable
     @Preview(name = "Light", uiMode = Configuration.UI_MODE_NIGHT_NO)
     @Preview(name = "Tablet", device = "spec:width=600dp,height=800dp,dpi=240")
     private fun Preview() {
 
-        val downloader: DownloaderV2 = mockDownloader
+        val viewState = Task.ViewState(title = "Sample title", uploader = "dummy video uploader")
+        val samples = listOf(Idle, Canceled(Task.RestartableAction.Download), Completed(null))
+        var tasks by remember {
+            mutableStateOf(
+                (0 until 9).associate {
+                    Task(url = "$it", preferences = PreferencesMock) to
+                        Task.State(samples[it % samples.size], null, viewState)
+                }
+            )
+        }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(1000)
+                tasks = tasks.mapValues { (task, state) ->
+                    val next =
+                        when (val previous = state.downloadState) {
+                            is Canceled, is Completed, is Error -> Idle
+                            is FetchingInfo -> ReadyWithInfo
+                            Idle -> FetchingInfo(taskId = task.id)
+                            ReadyWithInfo -> Running(taskId = task.id)
+                            is Running ->
+                                if (previous.progress >= 1f) Completed(null)
+                                else previous.copy(progress = previous.progress + 0.1f)
+                        }
+                    state.copy(downloadState = next)
+                }
+            }
+        }
         SealTheme {
             Column() {
                 DownloadPageImplV2(
-                    taskDownloadStateMap = downloader.getTaskStateMap(),
+                    taskDownloadStateMap = tasks,
                     onActionPost = { task, state -> },
                     onMenuOpen = {},
                 )

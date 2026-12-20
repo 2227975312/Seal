@@ -6,6 +6,7 @@ import com.junkfood.seal.download.QueueNotice
 import com.junkfood.seal.download.QueueNotifications
 import com.junkfood.seal.download.QueueScheduler
 import com.junkfood.seal.download.QueueSnapshots
+import com.junkfood.seal.download.QueueState
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
 import com.junkfood.seal.download.Task.RestartableAction.Download
@@ -15,8 +16,11 @@ import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,6 +30,42 @@ class QueueComponentsTest {
     private val command =
         TaskFactory.createCommand(media.url, CommandTemplate(1, "test", "--version"), media.preferences)
     private val idle = Task.State(Idle, null, Task.ViewState())
+
+    @Test
+    fun publishedMapsAreReadOnlyAndIndependentOfLaterWrites() {
+        val queue = QueueState()
+        assertFalse(queue.states is MutableStateFlow<*>)
+        queue.tasks[media] = idle
+        queue.tasks[command] = idle
+        assertTrue(queue.states.value.isEmpty())
+        queue.publish()
+        val snapshot = queue.states.value
+        assertThrows(UnsupportedOperationException::class.java) {
+            (snapshot as MutableMap).clear()
+        }
+        queue.tasks.clear()
+        queue.publish()
+        assertEquals(setOf(media, command), snapshot.keys)
+        assertTrue(queue.states.value.isEmpty())
+    }
+
+    @Test
+    fun subscriberSeesProgressAndResubscribingReadsLatestState() = runBlocking {
+        val queue = QueueState()
+        val running = Running(taskId = media.id)
+        queue.tasks[media] = idle.copy(downloadState = running)
+        queue.publish()
+        val subscriber = launch(start = CoroutineStart.UNDISPATCHED) {
+            val first = queue.states.first { (it[media]?.downloadState as? Running)?.progress == .5f }
+            assertEquals("progress", first.getValue(media).commandLog)
+        }
+        queue.tasks[media] = idle.copy(downloadState = running.copy(progress = .5f), commandLog = "progress")
+        queue.publish()
+        withTimeout(5000) { subscriber.join() }
+        queue.tasks[media] = idle.copy(downloadState = Canceled(Download, .5f))
+        queue.publish()
+        assertEquals(Canceled(Download, .5f), queue.states.first().getValue(media).downloadState)
+    }
 
     @Test
     fun schedulerCountsRetryWaitAndDoesNotStopJobsWhenLimitDrops() = runBlocking {

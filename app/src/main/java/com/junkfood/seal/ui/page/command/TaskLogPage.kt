@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.ui.common.copyPlainText
@@ -56,7 +57,8 @@ import com.junkfood.seal.ui.component.ButtonChip
 fun TaskLogPage(onNavigateBack: () -> Unit, taskId: String) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val downloader = koinInject<DownloaderV2>()
-    val entry = downloader.getTaskStateMap().toMap().entries.singleOrNull {
+    val tasks by downloader.taskStates.collectAsStateWithLifecycle()
+    val entry = tasks.entries.singleOrNull {
         it.key.id == taskId && it.key.type is Task.TypeInfo.CustomCommand
     }
     if (entry == null) {

@@ -21,7 +21,6 @@ import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import kotlinx.coroutines.Job
 import com.tencent.mmkv.MMKV
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -34,6 +33,7 @@ import java.net.ServerSocket
 import java.net.SocketException
 import java.nio.file.Files
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,8 +71,8 @@ class ExampleInstrumentedTest : KoinComponent {
             preferences = DownloadPreferences.createFromPreferences().copy(cookies = false),
         )
         suspend fun awaitFailure(): Task.DownloadState.Error = withTimeout(30000) {
-            while (queue.getTaskStateMap()[task]?.downloadState !is Task.DownloadState.Error) delay(50)
-            queue.getTaskStateMap().getValue(task).downloadState as Task.DownloadState.Error
+            val failed = queue.taskStates.first { it[task]?.downloadState is Task.DownloadState.Error }
+            failed.getValue(task).downloadState as Task.DownloadState.Error
         }
         try {
             queue.enqueue(task)
@@ -86,7 +86,7 @@ class ExampleInstrumentedTest : KoinComponent {
             queue.remove(task)
             NotificationUtil.cancelNotification(task.id.hashCode())
         }
-        assertFalse(queue.getTaskStateMap().containsKey(task))
+        assertFalse(queue.taskStates.value.containsKey(task))
     }
 
     @Test
@@ -102,7 +102,7 @@ class ExampleInstrumentedTest : KoinComponent {
             preferences,
         )
         val job = Job()
-        val states = queue.getTaskStateMap()
+        val states = queue.taskStates
         try {
             QUEUE_LIMIT.updateInt(1)
             queue.enqueue(waiting, Task.State(
@@ -110,18 +110,18 @@ class ExampleInstrumentedTest : KoinComponent {
                 null, Task.ViewState(url = waiting.url),
             ))
             queue.enqueue(pending)
-            assertSame(Task.DownloadState.Idle, states.getValue(pending).downloadState)
+            assertSame(Task.DownloadState.Idle, states.value.getValue(pending).downloadState)
             QUEUE_LIMIT.updateInt(2)
             queue.refreshLimit()
-            assertNotSame(Task.DownloadState.Idle, states.getValue(pending).downloadState)
+            assertNotSame(Task.DownloadState.Idle, states.value.getValue(pending).downloadState)
             QUEUE_LIMIT.updateInt(1)
             queue.refreshLimit()
             assertTrue(job.isActive)
             assertTrue(queue.cancel(waiting))
             assertTrue(job.isCancelled)
-            assertTrue(states.getValue(waiting).downloadState is Task.DownloadState.Canceled)
+            assertTrue(states.value.getValue(waiting).downloadState is Task.DownloadState.Canceled)
             withTimeout(30000) {
-                while (states[pending]?.downloadState !is Task.DownloadState.Error) delay(50)
+                states.first { it[pending]?.downloadState is Task.DownloadState.Error }
             }
         } finally {
             QUEUE_LIMIT.updateInt(previous)

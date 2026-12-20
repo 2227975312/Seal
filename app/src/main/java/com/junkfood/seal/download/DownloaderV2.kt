@@ -2,8 +2,6 @@ package com.junkfood.seal.download
 
 import android.content.Context
 import android.os.SystemClock
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.junkfood.seal.App
 import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
@@ -28,11 +26,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 
 interface DownloaderV2 {
-    fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
+    val taskStates: StateFlow<Map<Task, Task.State>>
 
     fun cancel(task: Task): Boolean
 
@@ -56,9 +57,7 @@ interface DownloaderV2 {
 }
 
 internal object FakeDownloaderV2 : DownloaderV2 {
-    override fun getTaskStateMap(): SnapshotStateMap<Task, Task.State> {
-        return mutableStateMapOf()
-    }
+    override val taskStates = MutableStateFlow(emptyMap<Task, Task.State>()).asStateFlow()
 
     override fun cancel(task: Task): Boolean {
         return false
@@ -95,9 +94,22 @@ internal class UpdateInterval(private val millis: Long) {
     }
 }
 
+/** Mutations and publication are serialized by the downloader lock. */
+internal class QueueState {
+    val tasks = mutableMapOf<Task, Task.State>()
+    private val current = MutableStateFlow(emptyMap<Task, Task.State>())
+    val states = current.asStateFlow()
+
+    fun publish() {
+        current.value = buildMap(tasks.size) { putAll(tasks) }
+    }
+}
+
 class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val taskStateMap = mutableStateMapOf<Task, Task.State>()
+    private val queue = QueueState()
+    private val taskStateMap = queue.tasks
+    override val taskStates = queue.states
     private val notifications = QueueNotifications(AndroidQueueNotifications(appContext)::send)
     private val scheduler = QueueScheduler(scope, engineGate, ::refreshLimit, ::runTask)
     private val retry =
@@ -107,7 +119,7 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
 
     init {
         scope.launch {
-            snapshots.run(::restore) { synchronized(this@DownloaderV2Impl) { taskStateMap.toMap() } }
+            snapshots.run(::restore) { taskStates.value }
         }
     }
 
@@ -116,9 +128,8 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
         tasks.forEach { (task, state) ->
             if (findExisting(task) == null) taskStateMap[task] = state
         }
+        queue.publish()
     }
-
-    override fun getTaskStateMap() = taskStateMap
 
     override fun enqueue(task: Task) =
         enqueue(task, Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url)))
@@ -199,7 +210,9 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
     override fun refreshLimit() = schedule()
 
     private fun schedule() {
-        if (scheduler.schedule(taskStateMap, QUEUE_LIMIT.getInt())) App.startService(this)
+        val active = scheduler.schedule(taskStateMap, QUEUE_LIMIT.getInt())
+        queue.publish()
+        if (active) App.startService(this)
         else App.stopService(this)
         snapshots.request()
     }
@@ -227,6 +240,7 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
                         commandLog = output?.toString().orEmpty(),
                         downloadState = running.copy(progress = percent / 100f, progressText = text)
                     )
+                    queue.publish()
                     snapshots.progress(now)
                     notifyProgress(now, percent, text)
                 }
@@ -289,5 +303,6 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
             else -> throw CancellationException()
         }
         taskStateMap[task] = current.copy(downloadState = updated)
+        queue.publish()
     }
 }

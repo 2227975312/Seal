@@ -1,5 +1,18 @@
 # 回归验收 · 2.0.0-alpha.7
 
+## 2026-12-20 下载状态迁移
+
+Windows、JDK 21、离线 Gradle Wrapper 构建 Debug 和测试 APK 成功。32 项 JVM 测试通过，新增快照只读性、历史快照隔离、进度订阅和重新订阅检查。下载模块已无 Compose 导入。
+
+在全新 Android 17 x86_64 临时模拟器（16 KB 内存页）使用当前 Debug 和独立测试标记，流量仅访问本机回环地址。
+
+- `corruptBackup`、`batch`、`cancelRunning`、`transientServerFailure`、`realMedia` 通过。`interruptTransfer` 在快照就绪后强停，`recoverTransfer` 恢复状态、续传偏移和文件内容检查通过。`ExampleInstrumentedTest` 9 项通过。
+- 首次打开新建命令面板时，已选 ID 找不到模板，`getTemplate()` 抛出 `NoSuchElementException`。命令列表改为订阅模板列表，匹配前禁用开始按钮。备份测试数据并核对包名、签名和版本号后，同版本覆盖安装复测。保留原数据，打开面板后可选择已有模板并提交。
+- 用本地未监听端口触发可预期的连接失败。列表和日志详情显示同一链接，日志页重启任务后切到后台再返回可见失败结果。主页选中「已取消」时，重启后任务退出筛选结果，失败后重新出现。通过操作面板删除后主页清空。
+- 首次 `cancelFromShade` 因手动提交的失败任务仍在队列，等待空快照超时。删除该测试任务后重跑，系统通知栏取消、状态流发出已取消、快照写入和清空均通过（22.198 秒）。
+
+本轮未测跨版本升级、长时间后台传输、Release 或 ARM64 真机。
+
 ## 2026-12-20 下载队列组件拆分
 
 Windows、JDK 21、Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 通过。JVM 共 30 项通过，其中 `QueueComponentsTest` 新增 6 项，覆盖调度与更新互斥、分阶段重试和网络复查、快照恢复与合并写入、进度通知节流和运行标识。
@@ -95,7 +108,7 @@ function Invoke-SealPhase([string]$Phase) {
 4. 运行 interruptTransfer，在另一个终端确认 `adb -s emulator-5582 shell run-as com.junkfood.seal.debug test -s files/ready-to-resume` 成功后，在 90 秒内执行 `adb -s emulator-5582 shell am force-stop com.junkfood.seal.debug`。再执行 recoverTransfer。
 5. 运行 cancelRunning 和 transientServerFailure。仅在临时实例上为调试应用允许文件管理权限后运行 realMedia。每次完整复测使用新的临时实例，避免已有下载文件影响结果。
 
-6. 验证通知时，在临时实例授予调试应用通知权限，确认应用通知开关已开启。运行 `Invoke-SealPhase cancelFromShade`，在 90 秒内展开标题含 `shade.mp4` 的命令通知并点击「取消」。确认通知消失且仪器测试通过。
+6. 在手动提交界面任务前验证通知，确保开始时队列为空。在临时实例授予调试应用通知权限，确认应用通知开关已开启。运行 `Invoke-SealPhase cancelFromShade`，在 90 秒内展开标题含 `shade.mp4` 的命令通知并点击「取消」。确认通知消失且仪器测试通过。
 
 ## 尚未覆盖
 

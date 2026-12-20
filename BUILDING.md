@@ -29,8 +29,10 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 | --- | --- |
 | `QueueScheduler.kt` | 在队列锁内分配名额，先登记运行标识再启动任务，任务结束时释放引擎。 |
 | `DownloadRetry.kt` | 每阶段独立计数，按 `DownloadFailure.kt` 判断错误，等待后复查开关和网络。 |
-| `QueueSnapshots.kt` | 先恢复再合并写入请求，进度快照间隔 4 秒。锁内复制状态，锁外读写偏好。 |
+| `QueueSnapshots.kt` | 先恢复再合并写入请求，进度快照间隔 4 秒。复用已发布的只读快照，锁外读写偏好。 |
 | `QueueNotifications.kt` | 每轮独立限制进度通知频率，绑定本轮取消操作，由 Android 适配器调用 `NotificationUtil`。 |
+
+`DownloaderV2.taskStates` 通过 `StateFlow<Map<Task, Task.State>>` 提供队列状态。队列在锁内完成恢复、调度、进度或重试状态变更后调用 `QueueState.publish()`，一次发布完整的只读映射。新增状态写入路径时，同步检查发布时机。界面通过 `collectAsStateWithLifecycle()` 订阅，操作任务仍调用下载器。测试需要等待状态时，使用带超时的 `first { ... }`，不要缓存旧映射等待它变化。
 
 自定义命令用 `TaskFactory.createCommand` 构建，不自动重试。
 
