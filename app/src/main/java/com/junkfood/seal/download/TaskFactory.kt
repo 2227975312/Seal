@@ -43,8 +43,7 @@ object TaskFactory {
                 .run { if (fileSize != .0) copy(fileSize = fileSize) else this }
                 .run { if (newTitle.isNotEmpty()) copy(title = newTitle) else this }
 
-        val audioOnlyFormats = formatList.filter { it.isAudioOnly() }
-        val videoFormats = formatList.filter { it.containsVideo() }
+        val (audioOnlyFormats, videoFormats) = formatList.partition { it.isAudioOnly() }
         val audioOnly = audioOnlyFormats.isNotEmpty() && videoFormats.isEmpty()
         val mergeAudioStream = audioOnlyFormats.size > 1
         val formatId = formatList.joinToString(separator = "+") { it.formatId.toString() }

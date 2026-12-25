@@ -133,6 +133,7 @@ import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PreferenceStrings
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.SUBTITLE
@@ -506,17 +507,17 @@ private fun ConfigurePage(
     onConfigSave: (Config) -> Unit,
     onActionPost: (Action) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     var selectedType by remember(config) { mutableStateOf(config.downloadType) }
     var useFormatSelection by remember(config) { mutableStateOf(config.useFormatSelection) }
-    val canProceed = selectedType in config.typeEntries
 
     var showTemplateSelectionDialog by remember { mutableStateOf(false) }
     var showTemplateCreatorDialog by remember { mutableStateOf(false) }
     var showTemplateEditorDialog by remember { mutableStateOf(false) }
-    val template by
-        remember(showTemplateCreatorDialog, showTemplateSelectionDialog, showTemplateEditorDialog) {
-            mutableStateOf(PreferenceUtil.getTemplate())
+    val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
+    val template =
+        remember(templates, showTemplateSelectionDialog, showTemplateCreatorDialog) {
+            val selectedId = TEMPLATE_ID.getInt()
+            templates.firstOrNull { it.id == selectedId }
         }
 
     LaunchedEffect(selectedType) {
@@ -565,10 +566,10 @@ private fun ConfigurePage(
                     if (showTemplateCreatorDialog) {
                         CommandTemplateDialog(
                             onDismissRequest = { showTemplateCreatorDialog = false },
-                            confirmationCallback = { scope.launch { TEMPLATE_ID.updateInt(it) } },
+                            confirmationCallback = { TEMPLATE_ID.updateInt(it) },
                         )
                     }
-                    if (showTemplateEditorDialog) {
+                    if (showTemplateEditorDialog && template != null) {
                         CommandTemplateDialog(
                             commandTemplate = template,
                             onDismissRequest = { showTemplateEditorDialog = false },
@@ -582,7 +583,7 @@ private fun ConfigurePage(
                         item {
                             ButtonChip(
                                 icon = Icons.Outlined.Code,
-                                label = template.name,
+                                label = template?.name ?: stringResource(R.string.template_selection),
                                 onClick = { showTemplateSelectionDialog = true },
                             )
                         }
@@ -593,7 +594,7 @@ private fun ConfigurePage(
                                 onClick = { showTemplateCreatorDialog = true },
                             )
                         }
-                        item {
+                        if (template != null) item {
                             ButtonChip(
                                 icon = Icons.Outlined.Edit,
                                 label = stringResource(id = R.string.edit_template, template.name),
@@ -609,7 +610,7 @@ private fun ConfigurePage(
 
         ActionButtons(
             modifier = Modifier.padding(horizontal = 20.dp),
-            canProceed = canProceed,
+            canProceed = selectedType in config.typeEntries && (selectedType != Command || template != null),
             selectedType = selectedType,
             useFormatSelection = useFormatSelection,
             onCancel = { onActionPost(Action.HideSheet) },
@@ -647,6 +648,7 @@ private fun ConfigurePage(
                 }
             },
             onTaskStart = {
+                if (template == null) return@ActionButtons
                 onConfigSave(
                     config.copy(
                         useFormatSelection = useFormatSelection,

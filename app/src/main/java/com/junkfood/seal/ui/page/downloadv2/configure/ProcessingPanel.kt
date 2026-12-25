@@ -58,7 +58,8 @@ internal fun rememberProcessing(
     val container = manual ?: plan.recommended
     val source = formats.joinToString(" + ") {
         val codecs = listOfNotNull(it.vcodec, it.acodec).filter { c -> c != "none" }
-        "${it.ext.orEmpty().uppercase()} (${codecs.joinToString("/")})"
+        val extension = it.ext.orEmpty().uppercase()
+        if (codecs.isEmpty()) extension else "$extension (${codecs.joinToString("/")})"
     }
     return Processing(
         settings.copy(

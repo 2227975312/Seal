@@ -12,6 +12,15 @@ class ContainerPlanTest {
     private fun audio(codec: String, ext: String = "m4a") =
         Format(ext = ext, acodec = codec, vcodec = "none")
 
+    @Test
+    fun missingCodecMetadataDoesNotTurnVideoIntoAudio() {
+        val stream = Format(ext = "mp4")
+        assertFalse(stream.isAudioOnly())
+        val plan = planContainer(listOf(stream), stream.isAudioOnly(), false, false, false)
+        assertEquals("mkv", plan.recommended)
+        assertTrue(audio("aac").isAudioOnly())
+    }
+
     @Test fun audioStreamCopy() {
         for ((codec, target) in mapOf(
             "fLaC" to "flac", "mp4a.40.2" to "m4a", "alac" to "m4a",

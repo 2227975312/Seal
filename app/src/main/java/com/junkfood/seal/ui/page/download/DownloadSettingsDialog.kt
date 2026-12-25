@@ -213,9 +213,11 @@ fun DownloadSettingDialog(
 
     val cookiesProfiles by DatabaseUtil.getCookiesFlow().collectAsStateWithLifecycle(emptyList())
 
-    val template by
-        remember(showTemplateCreatorDialog, showTemplateSelectionDialog, showTemplateEditorDialog) {
-            mutableStateOf(PreferenceUtil.getTemplate())
+    val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
+    val template =
+        remember(templates, showTemplateSelectionDialog, showTemplateCreatorDialog) {
+            val selectedId = TEMPLATE_ID.getInt()
+            templates.firstOrNull { it.id == selectedId }
         }
 
     val scope = rememberCoroutineScope()
@@ -227,6 +229,7 @@ fun DownloadSettingDialog(
         }
     }
 
+    val canStart = selectedType != null && (selectedType != DownloadType.Command || template != null)
     val downloadButtonCallback = {
         onDismissRequest()
         onDownloadConfirm()
@@ -294,7 +297,7 @@ fun DownloadSettingDialog(
                             item {
                                 ButtonChip(
                                     icon = Icons.Outlined.Code,
-                                    label = template.name,
+                                    label = template?.name ?: stringResource(R.string.template_selection),
                                     onClick = { showTemplateSelectionDialog = true },
                                 )
                             }
@@ -305,7 +308,7 @@ fun DownloadSettingDialog(
                                     onClick = { showTemplateCreatorDialog = true },
                                 )
                             }
-                            item {
+                            if (template != null) item {
                                 ButtonChip(
                                     icon = Icons.Outlined.Edit,
                                     label =
@@ -468,7 +471,7 @@ fun DownloadSettingDialog(
                             onClick = downloadButtonCallback,
                             icon = Icons.Outlined.DownloadDone,
                             text = stringResource(R.string.start_download),
-                            enabled = selectedType != null,
+                            enabled = canStart,
                         )
                     }
                 }
@@ -490,7 +493,7 @@ fun DownloadSettingDialog(
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 confirmButton = {
-                    TextButton(onClick = downloadButtonCallback) {
+                    TextButton(enabled = canStart, onClick = downloadButtonCallback) {
                         Text(text = stringResource(R.string.start_download))
                     }
                 },
@@ -537,10 +540,10 @@ fun DownloadSettingDialog(
     if (showTemplateCreatorDialog) {
         CommandTemplateDialog(
             onDismissRequest = { showTemplateCreatorDialog = false },
-            confirmationCallback = { scope.launch { TEMPLATE_ID.updateInt(it) } },
+            confirmationCallback = { TEMPLATE_ID.updateInt(it) },
         )
     }
-    if (showTemplateEditorDialog) {
+    if (showTemplateEditorDialog && template != null) {
         CommandTemplateDialog(
             commandTemplate = template,
             onDismissRequest = { showTemplateEditorDialog = false },

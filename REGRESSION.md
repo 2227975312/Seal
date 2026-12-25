@@ -1,5 +1,18 @@
 # 回归验收 · 2.0.0-alpha.7
 
+## 2026-12-25 分支整合与数据兼容
+
+本地 main 合入 `fix/cookies-and-download-history` 和 `feature/smart-remux`，包含远程 main 的构建工作流更新。Windows、JDK 21，离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功。最终 51 项 JVM 测试通过，无跳过。覆盖旧任务 ID、默认值、历史字段、损坏快照写入失败、Cookie 筛选与封装选择。Room schema 无变化。
+
+在全新 Android 17 x86_64 临时模拟器（16 KB 内存页）上核对 Debug 包名、版本号和证书，使用本地 HTTP 样本。所有覆盖安装前均备份并检查应用文件、MMKV 和数据库。
+
+- alpha.6（200000160）运行 `seedAlpha6` 后覆盖升级到 alpha.7（200000170）。紧接安装运行 `verifyUpgrade` 时仪器进程退出，未找到应用异常堆栈。保留数据重跑通过，未确定首次退出原因。分片数 16、模板、历史、文件和任务 ID 保留，解析任务恢复为已取消。
+- `repositories`、`corruptBackup`、`batch`、`cancelRunning`、`transientServerFailure`、`realMedia` 和 9 项 `ExampleInstrumentedTest` 通过。MKV 输出在报告完成时已有唯一对应历史。观察到 `DownloadService` 后在检查点强停，`recoverTransfer` 验证续传偏移和文件内容通过。
+- 主页「已完成」打开下载记录，可见旧记录和新增音视频。进入「管理全部 Cookie」确认搜索和清理入口，未使用真实登录数据。
+- 在升级环境中分享测试地址，找不到选定模板时 `getTemplate()` 抛出 `NoSuchElementException`。改为订阅模板并仅在有有效模板时允许执行命令。复测时发现 MP4 缺少音视频编码信息会推荐 MKA。修复后再次覆盖，分享入口选择视频、自定义格式，展开后处理并选择「仅保留音视频」，推荐 MKV。实际生成 MKV，ffprobe 核对源文件和输出均包含 MPEG-4 视频和 AAC 音频，下载记录中出现对应条目。最终版复测 `repositories` 和 9 项仪器测试通过。
+
+未测真实站点登录、SD 卡转存、后处理失败后调整选项重试、Release 和 ARM64 真机。
+
 ## 2026-12-25 下载依赖注入
 
 Windows、JDK 21，Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功。38 项 JVM 测试全部通过。新增测试使用替身目录核对音频、视频、私有目录和 Cookie 文件路径，并通过替身引擎验证真实队列重启或移除后的迟到进度、过期取消、通知归属和服务启停。
@@ -128,7 +141,7 @@ function Invoke-SealPhase([string]$Phase) {
 }
 ```
 
-3. 依次执行 verifyUpgrade、corruptBackup、batch、backgroundTransfer。后台阶段按 Home，观察服务和临时文件。等待每个阶段通过后再继续。
+3. 依次执行 verifyUpgrade、repositories、corruptBackup、batch、backgroundTransfer。后台阶段按 Home，观察服务和临时文件。等待每个阶段通过后再继续。
 4. 运行 interruptTransfer，在另一个终端确认 `adb -s emulator-5582 shell run-as com.junkfood.seal.debug test -s files/ready-to-resume` 成功后，在 90 秒内执行 `adb -s emulator-5582 shell am force-stop com.junkfood.seal.debug`。再执行 recoverTransfer。
 5. 运行 cancelRunning 和 transientServerFailure。仅在临时实例上为调试应用允许文件管理权限后运行 realMedia。每次完整复测使用新的临时实例，避免已有下载文件影响结果。
 

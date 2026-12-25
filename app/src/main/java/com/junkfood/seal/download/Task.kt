@@ -173,8 +173,7 @@ data class Task(
                         ?: info.requestedDownloads?.map { it.toFormat() }
                         ?: emptyList()
 
-                val videoFormats = formats.filter { it.containsVideo() }
-                val audioOnlyFormats = formats.filter { it.isAudioOnly() }
+                val (audioOnlyFormats, videoFormats) = formats.partition { it.isAudioOnly() }
 
                 return ViewState(
                     url = info.originalUrl.toString(),

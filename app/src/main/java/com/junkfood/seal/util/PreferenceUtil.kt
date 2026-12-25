@@ -17,7 +17,6 @@ import com.junkfood.seal.ui.theme.DEFAULT_SEED_COLOR
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.kyant.monet.PaletteStyle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -314,21 +312,6 @@ object PreferenceUtil : KoinComponent {
     val templateListStateFlow: StateFlow<List<CommandTemplate>> =
         DatabaseUtil.getTemplateFlow()
             .stateIn(applicationScope, started = SharingStarted.Eagerly, emptyList())
-
-    private val List<CommandTemplate>.selectedTemplate: CommandTemplate?
-        get() = find { it.id == TEMPLATE_ID.getInt() }
-
-    fun getTemplate(): CommandTemplate {
-        var template: CommandTemplate? = null
-        runBlocking {
-            for (cnt in 1..5) {
-                template = templateListStateFlow.value.selectedTemplate
-                if (template != null) return@runBlocking
-                delay(100)
-            }
-        }
-        return template ?: throw NoSuchElementException()
-    }
 
     suspend fun initializeTemplateSample() {
         TEMPLATE_ID.updateInt(

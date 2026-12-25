@@ -44,15 +44,19 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 | 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/`） |
 | --- | --- |
-| 偏好快照、默认值、队列序列化 | `util/DownloadPreferences.kt` |
-| 音视频格式优先级、排序字段 | `download/format/FormatSelector.kt` |
+| 偏好快照、键名和默认值 | `util/DownloadPreferences.kt`、`util/PreferenceUtil.kt` |
+| 音视频排序、封装推荐 | `download/format/FormatSelector.kt`、`download/format/ContainerPlan.kt` |
 | 信息解析请求、自定义命令、字幕和音视频参数 | `download/request/YtdlpOptions.kt` |
 | 下载目录、归档检查、播放列表条目与输出模板 | `download/request/MediaRequest.kt` |
 | WebView 和导入 Cookie 的合并及写入 | `util/DownloadCookies.kt` |
 | 视频、播放列表和格式数据 | `download/media/VideoInfo.kt` |
-| 文件扫描、SD 卡转存和历史记录 | `download/media/MediaFiles.kt`、`download/media/DownloadHistory.kt` |
+| 文件扫描、SD 卡转存、输出流检查和历史记录 | `download/media/MediaFiles.kt`、`download/media/OutputProbe.kt`、`download/media/DownloadHistory.kt` |
 
-修改下载偏好时，注意旧队列使用的序列化名称和字段，任务 ID 还依赖偏好的哈希值。修改请求参数后，运行 `DownloadEngineTest`、`DownloadRequestTest` 和模拟器测试。后者使用本地 HTTP 服务探测视频信息，并分别检查音频、视频的字幕选项。
+三个 Repository 由 `DownloadModule.kt` 注册。历史页和下载引擎共用 `repository/HistoryRepository.kt`。同一任务的输出按路径去重并在 Room 事务提交后报告完成。导入旧备份沿用原有的记录比较和 ID 重分配规则。
+
+`repository/PreferenceRepository.kt` 读写默认 MMKV，设置页保留原来的扩展函数。`repository/QueueRepository.kt` 负责 `task_list` 的结构化 JSON，损坏时先保留到 `task_list_unreadable`。保留失败时暂停覆盖原文，下次写入再试。`QueueSnapshots` 负责恢复状态和写入时机。
+
+新增偏好时保留旧序列化名称，为新字段提供默认值。检查 `download/Task.kt` 的 `taskHash()`，避免改变旧配置生成的任务 ID。修改后运行 `RepositoryCompatibilityTest`、`DownloadEngineTest`、`DownloadRequestTest`、`ContainerPlanTest` 和模拟器回归。
 
 ## 16 KB 内存页
 
