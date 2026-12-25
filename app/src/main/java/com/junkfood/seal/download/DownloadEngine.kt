@@ -64,7 +64,8 @@ internal class YtdlpEngine(
     private val awaitInitialization: suspend () -> Unit,
     private val cancel: (String, Job) -> Boolean,
     private val message: (Int) -> String,
-    private val finish: suspend (DownloadPreferences, VideoInfo, String) -> Result<List<String>>,
+    private val probeOutput: (File, Boolean) -> Unit,
+    private val finish: suspend (DownloadPreferences, VideoInfo, String, File?) -> Result<List<String>>,
 ) : DownloadEngine {
     override fun cancelProcess(id: String, job: Job) = cancel(id, job)
 
@@ -102,15 +103,28 @@ internal class YtdlpEngine(
         val downloadPreferences = task.preferences
         return execute {
             val media = buildMediaRequest(videoInfo, "", 0, downloadPreferences, files, message)
-            try {
+            val resultFile = if (downloadPreferences.outputContainer != null && !downloadPreferences.splitByChapter)
+                File.createTempFile("media-", ".txt", files.cache)
+            else null
+            val output = try {
+                if (resultFile != null) {
+                    media.request.addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath))
+                }
                 YoutubeDL.getInstance().execute(media.request, taskId, progressCallback)
+                resultFile?.readText()?.trimEnd('\r', '\n')?.takeIf { it.isNotEmpty() }
+                    ?.let { File(it) }?.takeIf { it.isFile }?.also {
+                        probeOutput(it, downloadPreferences.extractAudio)
+                    }
             } catch (e: YoutubeDLException) {
                 // SponsorBlock can fail after yt-dlp has already written the media.
                 if (!downloadPreferences.sponsorBlock ||
                     e.message?.contains("Unable to communicate with SponsorBlock API") != true
                 ) throw e
+                null
+            } finally {
+                resultFile?.delete()
             }
-            finish(downloadPreferences, videoInfo, media.directory).getOrThrow()
+            finish(downloadPreferences, videoInfo, media.directory, output).getOrThrow()
         }
     }
 

@@ -295,6 +295,20 @@ class AcceptanceTest : KoinComponent {
                 val audioStreams = context.runTool("ffprobe", "-show_entries", "stream=codec_type", audio.videoPath)
                 assertTrue(audioStreams.contains("codec_type=audio"))
                 assertFalse(audioStreams.contains("codec_type=video"))
+
+                val remux = Task(url + "remux.mp4", preferences = prefs.copy(outputContainer = "mkv"))
+                queue.enqueue(remux)
+                await(90000) {
+                    val state = queue.taskStates.value[remux]?.downloadState
+                    if (state is Task.DownloadState.Error) throw state.throwable
+                    state is Completed
+                }
+                val completed = queue.taskStates.value.getValue(remux).downloadState as Completed
+                val result = requireNotNull(completed.filePath)
+                assertTrue(result.endsWith(".mkv"))
+                assertTrue(File(result).isFile)
+                assertEquals(1, get<HistoryRepository>().entries.first().count { it.videoPath == result })
+                assertTrue(queue.remove(remux))
             }
         } finally {
             App.videoDownloadDir = videoDir

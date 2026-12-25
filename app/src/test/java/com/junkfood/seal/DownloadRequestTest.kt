@@ -19,18 +19,19 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DownloadRequestTest {
-    private val files = object : DownloadFiles {
-        override val cache = File("cache")
-        override val archive = File("archive.txt")
-        override val cookies = File("cookies.txt")
-        override val temp = File("tmp")
-        override fun config(id: String) = cache.resolve(id)
-        override fun sdcardTemp(id: String) = temp.resolve(id)
-        override fun directory(audio: Boolean, privateDirectory: Boolean) =
-            if (privateDirectory) "private" else if (audio) "audio" else "video"
-    }
+internal object TestDownloadFiles : DownloadFiles {
+    override val cache = File("cache")
+    override val archive = File("archive.txt")
+    override val cookies = File("cookies.txt")
+    override val temp = File("tmp")
+    override fun config(id: String) = cache.resolve(id)
+    override fun sdcardTemp(id: String) = temp.resolve(id)
+    override fun directory(audio: Boolean, privateDirectory: Boolean) =
+        if (privateDirectory) "private" else if (audio) "audio" else "video"
+}
 
+class DownloadRequestTest {
+    private val files = TestDownloadFiles
     private val url = "https://example.org/watch"
     private val preferences =
         DownloadPreferences.EMPTY.copy(

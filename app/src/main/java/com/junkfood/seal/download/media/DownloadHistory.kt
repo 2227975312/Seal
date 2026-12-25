@@ -29,12 +29,17 @@ internal suspend fun Context.onFinishDownloading(
     preferences: DownloadPreferences,
     videoInfo: VideoInfo,
     downloadPath: String,
+    output: java.io.File? = null,
 ): Result<List<String>> {
     val files = if (preferences.sdcard) {
         moveFilesToSdcard(
             sdcardUri = preferences.sdcardUri,
             tempPath = storage.sdcardTemp(videoInfo.id),
         )
+    } else if (output != null) {
+        val path = output.absolutePath
+        android.media.MediaScannerConnection.scanFile(this, arrayOf(path), null, null)
+        Result.success(listOf(path))
     } else {
         val title = preferences.newTitle.ifEmpty {
             videoInfo.filename ?: videoInfo.requestedDownloads?.firstOrNull()?.filename ?: videoInfo.title

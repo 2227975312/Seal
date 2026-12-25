@@ -80,6 +80,7 @@ import com.junkfood.seal.download.media.Format
 import com.junkfood.seal.download.media.SubtitleFormat
 import com.junkfood.seal.download.media.VideoClip
 import com.junkfood.seal.download.media.VideoInfo
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.ui.component.ClearButton
 import com.junkfood.seal.ui.component.ConfirmButton
 import com.junkfood.seal.ui.component.DismissButton
@@ -114,6 +115,7 @@ import org.koin.compose.koinInject
 private const val TAG = "FormatPage"
 
 private data class FormatConfig(
+    val options: DownloadPreferences,
     val formatList: List<Format>,
     val videoClips: List<VideoClip>,
     val splitByChapter: Boolean,
@@ -164,6 +166,7 @@ fun FormatPage(
 
             downloader.enqueue(
                 TaskFactory.createWithConfigurations(
+                    options = options,
                     videoInfo = videoInfo,
                     formatList = formatList,
                     videoClips = videoClips,
@@ -366,9 +369,10 @@ private fun FormatPageImpl(
         derivedStateOf {
             mutableListOf<Format>().apply {
                 if (isSuggestedFormatSelected) {
-                    videoInfo.requestedFormats?.let { addAll(it) }
+                    videoInfo.requestedFormats?.takeIf { it.isNotEmpty() }?.let { addAll(it) }
                         ?: videoInfo.requestedDownloads?.forEach {
-                            it.requestedFormats?.let { addAll(it) }
+                            if (!it.requestedFormats.isNullOrEmpty()) addAll(it.requestedFormats)
+                            else if (it.formatId != null) add(it.toFormat())
                         }
                 } else {
                     selectedAudioOnlyFormats.forEach { index ->
@@ -388,6 +392,9 @@ private fun FormatPageImpl(
     }
 
     val selectedAutoCaptions = remember { mutableStateListOf<String>() }
+    val audioOutput = audioOnly || (formatList.isNotEmpty() && formatList.all { it.isAudioOnly() })
+    val hasSubtitles = selectedSubtitles.isNotEmpty() || selectedAutoCaptions.isNotEmpty()
+    val processing = rememberProcessing(formatList, audioOutput, hasSubtitles, isClippingVideo)
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -414,6 +421,7 @@ private fun FormatPageImpl(
                     onClick = {
                         onDownloadPressed(
                             FormatConfig(
+                                options = processing.options,
                                 formatList = formatList,
                                 videoClips =
                                     if (isClippingVideo) listOf(VideoClip(videoClipDuration))
@@ -519,6 +527,12 @@ private fun FormatPageImpl(
                             androidx.compose.material3.HorizontalDivider()
                         }
                     }
+                }
+            }
+
+            if (formatList.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ProcessingPanel(processing)
                 }
             }
 

@@ -12,6 +12,7 @@ import com.junkfood.seal.download.QueueNotifications
 import com.junkfood.seal.download.QueueSnapshots
 import com.junkfood.seal.download.YtdlpEngine
 import com.junkfood.seal.download.media.onFinishDownloading
+import com.junkfood.seal.download.media.probeOutput
 import com.junkfood.seal.download.request.DownloadFiles
 import com.junkfood.seal.repository.HistoryRepository
 import com.junkfood.seal.repository.JsonQueueRepository
@@ -71,9 +72,10 @@ internal val downloadModule = module {
             awaitInitialization = App.Companion::awaitInitialization,
             cancel = App.Companion::cancelProcess,
             message = context::getString,
-            finish = { preferences, info, directory ->
+            probeOutput = context::probeOutput,
+            finish = { preferences, info, directory, output ->
                 context.onFinishDownloading(
-                    files, history::record, preferences, info, directory
+                    files, history::record, preferences, info, directory, output
                 )
             },
         )

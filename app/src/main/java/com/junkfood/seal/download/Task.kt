@@ -20,11 +20,30 @@ private val TypeInfo.id: String
             TypeInfo.URL -> ""
         }
 
+// Task IDs persisted before remux options used these fields in declaration order.
+private fun DownloadPreferences.taskHash(): Int {
+    val legacy =
+        listOf(
+            extractAudio, createThumbnail, downloadPlaylist, subdirectoryExtractor,
+            subdirectoryPlaylistTitle, commandDirectory, downloadSubtitle, embedSubtitle,
+            keepSubtitle, subtitleLanguage, autoSubtitle, autoTranslatedSubtitles, convertSubtitle,
+            concurrentFragments, sponsorBlock, sponsorBlockCategory, cookies, aria2c,
+            useCustomAudioPreset, audioFormat, audioQuality, convertAudio, formatSorting,
+            sortingFields, audioConvertFormat, videoFormat, formatIdString, videoResolution,
+            privateMode, rateLimit, maxDownloadRate, privateDirectory, cropArtwork, sdcard,
+            sdcardUri, embedThumbnail, videoClips, splitByChapter, debug, proxy, proxyUrl, newTitle,
+            userAgentString, outputTemplate, useDownloadArchive, embedMetadata, restrictFilenames,
+            supportAv1HardwareDecoding, forceIpv4, mergeAudioStream, mergeToMkv,
+        ).fold(0) { hash, field -> 31 * hash + field.hashCode() }
+    if (outputContainer == null && embedChapters) return legacy
+    return 31 * (31 * legacy + outputContainer.hashCode()) + embedChapters.hashCode()
+}
+
 private fun makeId(
     url: String,
     type: TypeInfo,
     preferences: DownloadPreferences,
-): String = "${url}_${type.id}_${preferences.hashCode()}"
+): String = "${url}_${type.id}_${preferences.taskHash()}"
 
 @Serializable
 data class Task(

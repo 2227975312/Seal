@@ -27,7 +27,7 @@ interface DownloaderV2 {
 
     fun cancelRun(runId: String): Boolean = false
 
-    fun restart(task: Task)
+    fun restart(task: Task, replacement: Task = task)
 
     fun refreshLimit() {}
 
@@ -51,7 +51,7 @@ internal object FakeDownloaderV2 : DownloaderV2 {
         return false
     }
 
-    override fun restart(task: Task) {}
+    override fun restart(task: Task, replacement: Task) {}
 
     override fun enqueue(task: Task) {}
 
@@ -188,10 +188,14 @@ internal class DownloaderV2Impl(
     }
 
     @Synchronized
-    override fun restart(task: Task) {
+    override fun restart(task: Task, replacement: Task) {
         val state = taskStateMap[task] ?: return
         val previous = state.downloadState as? DownloadState.Restartable ?: return
-        taskStateMap[task] = state.copy(
+        if (replacement != task) {
+            if (taskStateMap.containsKey(replacement)) return
+            taskStateMap.remove(task)
+        }
+        taskStateMap[replacement] = state.copy(
             downloadState = restartState(previous.action, task.type, state.videoInfo != null),
             commandLog = "",
         )

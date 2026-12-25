@@ -36,6 +36,7 @@ class DownloadPolicyTest {
             "No space left on device" to DownloadFailure.STORAGE,
             "Permission denied" to DownloadFailure.PERMISSION,
             "video unavailable" to DownloadFailure.UNAVAILABLE,
+            "Postprocessing: Conversion failed!" to DownloadFailure.PROCESSING,
             "unrecognized" to DownloadFailure.UNKNOWN,
         )
         for ((report, expected) in reports) {
