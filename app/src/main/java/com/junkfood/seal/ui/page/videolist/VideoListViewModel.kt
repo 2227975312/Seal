@@ -6,10 +6,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.R
-import com.junkfood.seal.database.backup.BackupUtil
 import com.junkfood.seal.database.backup.BackupUtil.decodeToBackup
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
-import com.junkfood.seal.util.DatabaseUtil
+import com.junkfood.seal.repository.HistoryRepository
 import com.junkfood.seal.util.FileUtil.getFileSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -24,14 +23,14 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "VideoListViewModel"
 
-class VideoListViewModel : ViewModel() {
+class VideoListViewModel internal constructor(private val history: HistoryRepository) : ViewModel() {
 
     private val mutableStateFlow = MutableStateFlow(VideoListViewState())
     val stateFlow = mutableStateFlow.asStateFlow()
     private val viewState
         get() = stateFlow.value
 
-    private val _mediaInfoFlow = DatabaseUtil.getDownloadHistoryFlow()
+    private val _mediaInfoFlow = history.entries
 
     val videoListFlow: Flow<List<DownloadedVideoInfo>> =
         _mediaInfoFlow.map { it.reversed().sortedBy { info -> info.filterByType() } }
@@ -90,7 +89,7 @@ class VideoListViewModel : ViewModel() {
 
     fun deleteDownloadHistory(infoList: List<DownloadedVideoInfo>, deleteFile: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            DatabaseUtil.deleteInfoList(infoList = infoList, deleteFile = deleteFile)
+            history.delete(infoList = infoList, deleteFile = deleteFile)
         }
     }
 
@@ -115,10 +114,7 @@ class VideoListViewModel : ViewModel() {
 
     private suspend fun importBackupFromText(string: String): Int {
         string.decodeToBackup().onSuccess {
-            return DatabaseUtil.importBackup(
-                backup = it,
-                types = setOf(BackupUtil.BackupType.DownloadHistory),
-            )
+            return history.importHistory(it.downloadHistory.orEmpty())
         }
         return 0
     }

@@ -1,7 +1,15 @@
-package com.junkfood.seal.util
+package com.junkfood.seal.download.format
 
 import androidx.annotation.CheckResult
-import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.FORMAT_COMPATIBILITY
+import com.junkfood.seal.util.FORMAT_QUALITY
+import com.junkfood.seal.util.HIGH
+import com.junkfood.seal.util.LOW
+import com.junkfood.seal.util.M4A
+import com.junkfood.seal.util.MEDIUM
+import com.junkfood.seal.util.OPUS
+import com.junkfood.seal.util.connectWithDelimiter
 
 @CheckResult
 internal fun DownloadPreferences.toAudioFormatSorter(): String =
@@ -58,15 +66,6 @@ private fun DownloadPreferences.toVideoFormatSorter(): String =
         return@run sorter
     }
 
-internal fun YoutubeDLRequest.applyFormatSorter(
-    preferences: DownloadPreferences,
-    sorter: String,
-) =
-    preferences.run {
-        if (formatSorting && sortingFields.isNotEmpty()) addOption("-S", sortingFields)
-        else if (sorter.isNotEmpty()) addOption("-S", sorter) else {}
-    }
-
 @CheckResult
 fun DownloadPreferences.toFormatSorter(): String =
     connectWithDelimiter(
@@ -74,3 +73,10 @@ fun DownloadPreferences.toFormatSorter(): String =
         this.toAudioFormatSorter(),
         delimiter = ",",
     )
+
+internal fun DownloadPreferences.selectedSorter(audioOnly: Boolean = false): String =
+    when {
+        formatSorting && sortingFields.isNotEmpty() -> sortingFields
+        audioOnly -> toAudioFormatSorter()
+        else -> toFormatSorter()
+    }

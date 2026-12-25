@@ -10,10 +10,12 @@ import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.request.OUTPUT_TEMPLATE_ID
+import com.junkfood.seal.repository.PreferenceRepository
+import com.junkfood.seal.repository.QueueRepository
 import com.junkfood.seal.ui.theme.DEFAULT_SEED_COLOR
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.kyant.monet.PaletteStyle
-import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +26,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 const val CUSTOM_COMMAND = "custom_command"
 const val QUEUE_LIMIT = "queue_limit"
@@ -235,34 +237,31 @@ private val LongPreferenceDefaults = mapOf(YT_DLP_UPDATE_INTERVAL to DEFAULT_INT
 
 fun String.getStringDefault() = StringPreferenceDefaults.getOrElse(this) { "" }
 
-object PreferenceUtil {
-    private val kv: MMKV = MMKV.defaultMMKV()
-    private val json = Json {
-        ignoreUnknownKeys = true
-        allowStructuredMapKeys = true
-    }
+internal fun String.intDefault() = IntPreferenceDefaults.getOrElse(this) { 0 }
 
-    fun String.getInt(default: Int = IntPreferenceDefaults.getOrElse(this) { 0 }): Int =
-        kv.decodeInt(this, default)
+internal fun String.booleanDefault() = BooleanPreferenceDefaults.getOrElse(this) { false }
 
-    fun String.getString(
-        default: String = StringPreferenceDefaults.getOrElse(this) { "" }
-    ): String = kv.decodeString(this) ?: default
+internal fun String.longDefault() = LongPreferenceDefaults.getOrElse(this) { 0L }
 
-    fun String.getBoolean(
-        default: Boolean = BooleanPreferenceDefaults.getOrElse(this) { false }
-    ): Boolean = kv.decodeBool(this, default)
+object PreferenceUtil : KoinComponent {
+    private val preferences by inject<PreferenceRepository>()
+    private val queue by inject<QueueRepository>()
 
-    fun String.getLong(default: Long = LongPreferenceDefaults.getOrElse(this) { 0L }) =
-        kv.decodeLong(this, default)
+    fun String.getInt(default: Int = intDefault()) = preferences.getInt(this, default)
 
-    fun String.updateString(newString: String) = kv.encode(this, newString)
+    fun String.getString(default: String = getStringDefault()) = preferences.getString(this, default)
 
-    fun String.updateInt(newInt: Int) = kv.encode(this, newInt)
+    fun String.getBoolean(default: Boolean = booleanDefault()) = preferences.getBoolean(this, default)
 
-    fun String.updateLong(newLong: Long) = kv.encode(this, newLong)
+    fun String.getLong(default: Long = longDefault()) = preferences.getLong(this, default)
 
-    fun String.updateBoolean(newValue: Boolean) = kv.encode(this, newValue)
+    fun String.updateString(newString: String) = preferences.put(this, newString)
+
+    fun String.updateInt(newInt: Int) = preferences.put(this, newInt)
+
+    fun String.updateLong(newLong: Long) = preferences.put(this, newLong)
+
+    fun String.updateBoolean(newValue: Boolean) = preferences.put(this, newValue)
 
     fun updateValue(key: String, b: Boolean) = key.updateBoolean(b)
 
@@ -270,7 +269,7 @@ object PreferenceUtil {
 
     fun encodeString(key: String, string: String) = key.updateString(string)
 
-    fun containsKey(key: String) = kv.containsKey(key)
+    fun containsKey(key: String) = preferences.containsKey(key)
 
     fun getAudioConvertFormat(): Int = AUDIO_CONVERSION_FORMAT.getInt()
 
@@ -358,13 +357,13 @@ object PreferenceUtil {
             AppSettings(
                 DarkThemePreference(
                     darkThemeValue =
-                        kv.decodeInt(DARK_THEME_VALUE, DarkThemePreference.FOLLOW_SYSTEM),
-                    isHighContrastModeEnabled = kv.decodeBool(HIGH_CONTRAST, false),
+                        preferences.getInt(DARK_THEME_VALUE, DarkThemePreference.FOLLOW_SYSTEM),
+                    isHighContrastModeEnabled = preferences.getBoolean(HIGH_CONTRAST, false),
                 ),
                 isDynamicColorEnabled =
-                    kv.decodeBool(DYNAMIC_COLOR, DynamicColors.isDynamicColorAvailable()),
-                seedColor = kv.decodeInt(THEME_COLOR, DEFAULT_SEED_COLOR),
-                paletteStyleIndex = kv.decodeInt(PALETTE_STYLE, 0),
+                    preferences.getBoolean(DYNAMIC_COLOR, DynamicColors.isDynamicColorAvailable()),
+                seedColor = preferences.getInt(THEME_COLOR, DEFAULT_SEED_COLOR),
+                paletteStyleIndex = preferences.getInt(PALETTE_STYLE, 0),
             )
         )
     val AppSettingsStateFlow = mutableAppSettingsStateFlow.asStateFlow()
@@ -384,8 +383,8 @@ object PreferenceUtil {
                         )
                 )
             }
-            kv.encode(DARK_THEME_VALUE, darkThemeValue)
-            kv.encode(HIGH_CONTRAST, isHighContrastModeEnabled)
+            preferences.put(DARK_THEME_VALUE, darkThemeValue)
+            preferences.put(HIGH_CONTRAST, isHighContrastModeEnabled)
         }
     }
 
@@ -394,8 +393,8 @@ object PreferenceUtil {
             mutableAppSettingsStateFlow.update {
                 it.copy(seedColor = colorArgb, paletteStyleIndex = paletteStyleIndex)
             }
-            kv.encode(THEME_COLOR, colorArgb)
-            kv.encode(PALETTE_STYLE, paletteStyleIndex)
+            preferences.put(THEME_COLOR, colorArgb)
+            preferences.put(PALETTE_STYLE, paletteStyleIndex)
         }
     }
 
@@ -404,33 +403,17 @@ object PreferenceUtil {
     ) {
         applicationScope.launch(Dispatchers.IO) {
             mutableAppSettingsStateFlow.update { it.copy(isDynamicColorEnabled = enabled) }
-            kv.encode(DYNAMIC_COLOR, enabled)
+            preferences.put(DYNAMIC_COLOR, enabled)
         }
     }
 
-    fun encodeTaskListBackup(map: Map<Task, Task.State>) =
-        runCatching { json.encodeToString<Map<Task, Task.State>>(map) }
-            .onSuccess { kv.encode(TASK_LIST, it) }
-            .onFailure { it.printStackTrace() }
+    fun encodeTaskListBackup(map: Map<Task, Task.State>) = queue.write(map)
 
-    fun decodeTaskListBackup(): Map<Task, Task.State> =
-        runCatching {
-                kv.decodeString(TASK_LIST)?.let { raw ->
-                    try {
-                        json.decodeFromString<Map<Task, Task.State>>(raw)
-                    } catch (e: IllegalArgumentException) {
-                        // Preserve unreadable queues before the next checkpoint replaces them.
-                        kv.encode("${TASK_LIST}_unreadable", raw)
-                        throw e
-                    }
-                }
-            }
-            .onFailure { it.printStackTrace() }
-            .getOrNull() ?: emptyMap()
+    fun decodeTaskListBackup(): Map<Task, Task.State> = queue.read()
 
-    fun getSavedLinks(): Set<String> = kv.decodeStringSet(SAVED_LINKS) ?: emptySet()
+    fun getSavedLinks(): Set<String> = preferences.getStringSet(SAVED_LINKS)
 
-    fun updateSavedLinks(links: Set<String>) = kv.encode(SAVED_LINKS, links)
+    fun updateSavedLinks(links: Set<String>) = preferences.put(SAVED_LINKS, links)
 
     private const val TAG = "PreferenceUtil"
 }

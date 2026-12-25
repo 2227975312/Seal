@@ -1,24 +1,24 @@
 package com.junkfood.seal
 
 import com.junkfood.seal.download.Task
-import com.junkfood.seal.util.DownloadEngine
+import com.junkfood.seal.download.decodePlaylistOrVideo
+import com.junkfood.seal.download.format.toFormatSorter
+import com.junkfood.seal.download.media.PlaylistResult
+import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.FORMAT_COMPATIBILITY
 import com.junkfood.seal.util.FORMAT_QUALITY
-import com.junkfood.seal.util.PlaylistResult
-import com.junkfood.seal.util.VideoInfo
-import com.junkfood.seal.util.toFormatSorter
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadEngineTest {
     @Test fun playlistAndSingleVideoUseDifferentModels() {
-        val playlist = DownloadEngine.decodePlaylistOrVideo(
+        val playlist = decodePlaylistOrVideo(
             """{"_type":"playlist","entries":[{"id":"first"},{"id":"second"}],"extra":1}"""
         ) as PlaylistResult
         assertEquals(listOf("first", "second"), playlist.entries?.map { it.id })
-        val video = DownloadEngine.decodePlaylistOrVideo(
+        val video = decodePlaylistOrVideo(
             """{"id":"sample","title":"Sample","formats":[],"extra":1}"""
         ) as VideoInfo
         assertEquals("sample", video.id)

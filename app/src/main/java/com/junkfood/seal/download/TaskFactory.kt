@@ -1,14 +1,14 @@
 package com.junkfood.seal.download
 
-import com.junkfood.seal.database.objects.CommandTemplate
-import com.junkfood.seal.util.DownloadPreferences
 import androidx.annotation.CheckResult
+import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task.DownloadState.Idle
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
-import com.junkfood.seal.util.Format
-import com.junkfood.seal.util.PlaylistResult
-import com.junkfood.seal.util.VideoClip
-import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.download.media.Format
+import com.junkfood.seal.download.media.PlaylistResult
+import com.junkfood.seal.download.media.VideoClip
+import com.junkfood.seal.download.media.VideoInfo
+import com.junkfood.seal.util.DownloadPreferences
 import kotlin.math.roundToInt
 
 object TaskFactory {

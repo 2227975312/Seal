@@ -1,10 +1,11 @@
-package com.junkfood.seal.util
+package com.junkfood.seal.download.media
 
-import com.junkfood.seal.App.Companion.context
+import android.content.Context
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
+import com.junkfood.seal.download.request.DownloadFiles
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.FileUtil.getFileName
-import com.junkfood.seal.util.FileUtil.getSdcardTempDir
-import com.junkfood.seal.util.FileUtil.moveFilesToSdcard
+import com.junkfood.seal.util.toHttpsUrl
 
 private fun VideoInfo.toDownloadedVideoInfo(
     id: Int = 0,
@@ -22,28 +23,29 @@ private fun VideoInfo.toDownloadedVideoInfo(
         )
     }
 
-internal fun onFinishDownloading(
+internal fun Context.onFinishDownloading(
+    storage: DownloadFiles,
+    insert: (DownloadedVideoInfo) -> Unit,
     preferences: DownloadPreferences,
     videoInfo: VideoInfo,
     downloadPath: String,
-    sdcardUri: String,
 ): Result<List<String>> {
     val files = if (preferences.sdcard) {
         moveFilesToSdcard(
-            sdcardUri = sdcardUri,
-            tempPath = context.getSdcardTempDir(videoInfo.id),
+            sdcardUri = preferences.sdcardUri,
+            tempPath = storage.sdcardTemp(videoInfo.id),
         )
     } else {
         val title = preferences.newTitle.ifEmpty {
             videoInfo.filename ?: videoInfo.requestedDownloads?.firstOrNull()?.filename ?: videoInfo.title
         }
-        Result.success(FileUtil.scanFileToMediaLibraryPostDownload(title = title, downloadDir = downloadPath))
+        Result.success(scanFileToMediaLibraryPostDownload(title = title, downloadDir = downloadPath))
     }
     return files.map { paths ->
         if (preferences.privateMode) return@map emptyList()
         paths.onEach { path ->
             val entry = videoInfo.toDownloadedVideoInfo(videoPath = path)
-            DatabaseUtil.insertInfo(
+            insert(
                 if (preferences.splitByChapter) entry.copy(videoTitle = path.getFileName()) else entry
             )
         }

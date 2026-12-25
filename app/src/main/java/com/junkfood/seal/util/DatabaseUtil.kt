@@ -11,7 +11,8 @@ import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.CookieProfile
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.database.objects.OptionShortcut
-import kotlinx.coroutines.Dispatchers
+import com.junkfood.seal.repository.HistoryRepository
+import com.junkfood.seal.repository.RoomHistoryRepository
 import kotlinx.coroutines.launch
 
 object DatabaseUtil {
@@ -19,10 +20,11 @@ object DatabaseUtil {
     private val db = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
     private val dao = db.videoInfoDao()
 
+    internal val history: HistoryRepository =
+        RoomHistoryRepository(dao, applicationScope) { FileUtil.deleteFile(it) }
+
     fun insertInfo(vararg infoList: DownloadedVideoInfo) {
-        applicationScope.launch(Dispatchers.IO) {
-            infoList.forEach { dao.insertInfoDistinctByPath(it) }
-        }
+        infoList.forEach(history::record)
     }
 
     init {
@@ -33,9 +35,7 @@ object DatabaseUtil {
         }
     }
 
-    fun getDownloadHistoryFlow() = dao.getDownloadHistoryFlow()
-
-    private suspend fun getDownloadHistory() = dao.getDownloadHistory()
+    fun getDownloadHistoryFlow() = history.entries
 
     fun getTemplateFlow() = dao.getTemplateFlow()
 
@@ -61,15 +61,6 @@ object DatabaseUtil {
 
     suspend fun getShortcutList() = dao.getShortcutList()
 
-    suspend fun deleteInfoList(infoList: List<DownloadedVideoInfo>, deleteFile: Boolean = false) {
-        dao.deleteInfoList(infoList)
-        infoList.forEach { info -> if (deleteFile) FileUtil.deleteFile(info.videoPath) }
-    }
-
-    suspend fun getInfoById(id: Int): DownloadedVideoInfo = dao.getInfoById(id)
-
-    suspend fun deleteInfoById(id: Int) = dao.deleteInfoById(id)
-
     suspend fun insertTemplate(commandTemplate: CommandTemplate) =
         dao.insertTemplate(commandTemplate)
 
@@ -81,16 +72,7 @@ object DatabaseUtil {
         var cnt = 0
         backup.run {
             if (types.contains(BackupType.DownloadHistory)) {
-                val itemList = getDownloadHistory()
-
-                if (!downloadHistory.isNullOrEmpty()) {
-                    dao.insertAll(
-                        downloadHistory
-                            .filterNot { itemList.contains(it) }
-                            .map { it.copy(id = 0) }
-                            .also { cnt += it.size }
-                    )
-                }
+                cnt += history.importHistory(downloadHistory.orEmpty())
             }
             if (types.contains(BackupType.CommandTemplate)) {
                 if (templates != null) {

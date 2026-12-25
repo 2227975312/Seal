@@ -1,11 +1,11 @@
 package com.junkfood.seal.download
 
-import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task.TypeInfo
 import com.junkfood.seal.download.Task.ViewState
-import com.junkfood.seal.util.Format
-import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.download.media.Format
+import com.junkfood.seal.download.media.VideoInfo
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.toHttpsUrl
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job

@@ -1,9 +1,5 @@
 package com.junkfood.seal
 
-import com.junkfood.seal.util.DownloadEngine
-import com.junkfood.seal.util.DownloadPreferences
-import com.junkfood.seal.util.addOptionsForAudioDownloads
-import com.junkfood.seal.util.addOptionsForVideoDownloads
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,17 +9,18 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.DownloadEngine
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.request.DownloadFiles
+import com.junkfood.seal.download.request.addOptionsForAudioDownloads
+import com.junkfood.seal.download.request.addOptionsForVideoDownloads
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.NotificationUtil
-import com.junkfood.seal.util.QUEUE_LIMIT
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateInt
-import kotlinx.coroutines.Job
+import com.junkfood.seal.util.QUEUE_LIMIT
 import com.tencent.mmkv.MMKV
-import kotlinx.coroutines.withTimeout
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.ByteArrayOutputStream
@@ -33,11 +30,15 @@ import java.net.ServerSocket
 import java.net.SocketException
 import java.nio.file.Files
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 
 @RunWith(AndroidJUnit4::class)
 class ExampleInstrumentedTest : KoinComponent {
@@ -150,7 +151,7 @@ class ExampleInstrumentedTest : KoinComponent {
         )
         val url = "https://example.org/test"
         val video = YoutubeDLRequest(url).addOptionsForVideoDownloads(preferences).buildCommand()
-        val audio = YoutubeDLRequest(url).addOptionsForAudioDownloads("test", preferences, url).buildCommand()
+        val audio = YoutubeDLRequest(url).addOptionsForAudioDownloads("test", preferences, url, get<DownloadFiles>()).buildCommand()
         for (command in listOf(video, audio)) {
             assertTrue(command.containsAll(listOf("--write-auto-subs", "--sub-langs", "zh,en", "-f", "140")))
         }
@@ -173,7 +174,7 @@ class ExampleInstrumentedTest : KoinComponent {
             appContext.runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", audio.path)
             serveMedia(video.readBytes(), "video/mp4", "sample.mp4") { url ->
                 val info = runBlocking {
-                    DownloadEngine.fetchVideoInfoFromUrl(
+                    get<DownloadEngine>().fetchVideoInfoFromUrl(
                         url, taskKey = "local-probe", preferences = DownloadPreferences.EMPTY
                     ).getOrThrow()
                 }

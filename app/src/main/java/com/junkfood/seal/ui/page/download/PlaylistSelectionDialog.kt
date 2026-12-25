@@ -23,9 +23,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.text.isDigitsOnly
 import com.junkfood.seal.R
+import com.junkfood.seal.download.media.PlaylistResult
 import com.junkfood.seal.ui.component.ConfirmButton
 import com.junkfood.seal.ui.component.DismissButton
-import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.isNumberInRange
 

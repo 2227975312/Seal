@@ -8,6 +8,8 @@ import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
+import com.junkfood.seal.repository.HistoryRepository
+import com.junkfood.seal.repository.PreferenceRepository
 import com.junkfood.seal.util.CONCURRENT
 import com.junkfood.seal.util.DatabaseUtil
 import com.junkfood.seal.util.DownloadPreferences
@@ -95,6 +97,30 @@ class AcceptanceTest : KoinComponent {
         assertEquals(Canceled(Task.RestartableAction.FetchInfo), states.value.getValue(task).downloadState)
         assertTrue(queue.remove(task))
         await { PreferenceUtil.decodeTaskListBackup().isEmpty() }
+    }
+
+    @Test fun repositories() = runBlocking {
+        val preferences = get<PreferenceRepository>()
+        val key = "acceptance-fragments"
+        store.encode(key, 16)
+        assertEquals(16, preferences.getInt(key))
+        assertTrue(preferences.put(key, 8))
+        assertEquals(8, store.decodeInt(key))
+        store.removeValueForKey(key)
+
+        val history = get<HistoryRepository>()
+        val file = File.createTempFile("history-", ".mp4", context.cacheDir)
+        val row = DownloadedVideoInfo(0, "sample", "tester", url, "", file.path)
+        assertEquals(1, history.importHistory(listOf(row)))
+        val saved = history.entries.first().single { it.videoPath == file.path }
+        assertEquals(0, history.importHistory(listOf(saved)))
+        history.delete(listOf(saved), deleteFile = false)
+        assertTrue(file.exists())
+        assertTrue(history.entries.first().none { it.videoPath == file.path })
+        assertEquals(1, history.importHistory(listOf(saved)))
+        val restored = history.entries.first().single { it.videoPath == file.path }
+        history.delete(listOf(restored), deleteFile = true)
+        assertFalse(file.exists())
     }
 
     @Test fun corruptBackup() {

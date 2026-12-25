@@ -1,18 +1,16 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
-import com.junkfood.seal.util.DownloadEngine
-import com.junkfood.seal.util.DownloadPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.junkfood.seal.App
 import com.junkfood.seal.R
-import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.DownloadEngine
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.TaskFactory
-import com.junkfood.seal.util.PlaylistResult
-import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.download.media.PlaylistResult
+import com.junkfood.seal.download.media.VideoInfo
+import com.junkfood.seal.util.DownloadPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +21,11 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "DownloadDialogViewModel"
 
-class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel() {
+class DownloadDialogViewModel internal constructor(
+    private val downloader: DownloaderV2,
+    private val engine: DownloadEngine,
+    private val showMessage: (Int) -> Unit,
+) : ViewModel() {
 
     sealed interface SelectionState {
         data object Idle : SelectionState
@@ -121,8 +123,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                withContext(Dispatchers.Main) { App.context.makeToast(R.string.fetching_playlist_info) }
-                DownloadEngine.getPlaylistOrVideoInfo(
+                withContext(Dispatchers.Main) { showMessage(R.string.fetching_playlist_info) }
+                engine.getPlaylistOrVideoInfo(
                         playlistURL = url,
                         taskKey = "FetchPlaylist_$url",
                         downloadPreferences = preferences,
@@ -157,7 +159,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
         val job =
             viewModelScope.launch(Dispatchers.IO) {
-                DownloadEngine.fetchVideoInfoFromUrl(
+                engine.fetchVideoInfoFromUrl(
                         url = url,
                         preferences = preferences.copy(extractAudio = audioOnly),
                         taskKey = "FetchFormat_$url",
@@ -222,7 +224,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             is SheetState.Loading -> {
                 // The job may still be waiting for an engine update, before a process exists.
                 state.job.cancel()
-                App.cancelProcess(state.taskKey, state.job)
+                engine.cancelProcess(state.taskKey, state.job)
             }
             else -> false
         }

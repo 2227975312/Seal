@@ -16,10 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.content.getSystemService
 import com.google.android.material.color.DynamicColors
-import com.junkfood.seal.download.DownloaderV2
-import com.junkfood.seal.download.DownloaderV2Impl
 import com.junkfood.seal.util.engineGate
-import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.page.settings.directory.Directory
 import com.junkfood.seal.ui.page.settings.network.CookiesViewModel
 import com.junkfood.seal.ui.page.videolist.VideoListViewModel
@@ -41,7 +38,6 @@ import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,11 +60,10 @@ class App : Application() {
             androidLogger()
             androidContext(this@App)
             modules(
+                downloadModule,
                 module {
-                    single<DownloaderV2> { DownloaderV2Impl(androidContext()) }
-                    viewModel { DownloadDialogViewModel(downloader = get()) }
                     viewModel { CookiesViewModel() }
-                    viewModel { VideoListViewModel() }
+                    viewModel { VideoListViewModel(get()) }
                 }
             )
         }
@@ -126,14 +121,7 @@ class App : Application() {
         suspend fun awaitInitialization() = initialization.await()
 
         internal suspend fun <T> runAfterInitialization(block: suspend () -> T): Result<T> =
-            try {
-                awaitInitialization()
-                Result.success(engineGate.read(block))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (th: Throwable) {
-                Result.failure(th)
-            }
+            engineGate.runAfterInitialization(::awaitInitialization, block)
 
         fun cancelProcess(id: String, job: Job? = null): Boolean {
             // A job waiting for startup has no native process to destroy yet.

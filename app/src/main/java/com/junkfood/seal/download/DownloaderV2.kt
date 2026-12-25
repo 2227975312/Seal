@@ -1,8 +1,5 @@
 package com.junkfood.seal.download
 
-import android.content.Context
-import android.os.SystemClock
-import com.junkfood.seal.App
 import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
@@ -14,23 +11,14 @@ import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
 import com.junkfood.seal.download.Task.TypeInfo
-import com.junkfood.seal.util.DownloadEngine
-import com.junkfood.seal.util.PreferenceUtil
-import com.junkfood.seal.util.PreferenceUtil.getBoolean
-import com.junkfood.seal.util.PreferenceUtil.getInt
-import com.junkfood.seal.util.QUEUE_LIMIT
-import com.junkfood.seal.util.QUEUE_RETRY
-import com.junkfood.seal.util.engineGate
+import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
 
 interface DownloaderV2 {
     val taskStates: StateFlow<Map<Task, Task.State>>
@@ -105,17 +93,21 @@ internal class QueueState {
     }
 }
 
-class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+internal class DownloaderV2Impl(
+    scope: CoroutineScope,
+    gate: EngineGate,
+    private val engine: DownloadEngine,
+    private val notifications: QueueNotifications,
+    private val retry: DownloadRetry,
+    private val snapshots: QueueSnapshots,
+    private val limit: () -> Int,
+    private val setServiceActive: (Boolean) -> Unit,
+    private val nowMillis: () -> Long,
+) : DownloaderV2 {
     private val queue = QueueState()
     private val taskStateMap = queue.tasks
     override val taskStates = queue.states
-    private val notifications = QueueNotifications(AndroidQueueNotifications(appContext)::send)
-    private val scheduler = QueueScheduler(scope, engineGate, ::refreshLimit, ::runTask)
-    private val retry =
-        DownloadRetry({ QUEUE_RETRY.getBoolean() }, { PreferenceUtil.isNetworkAvailableForDownload() })
-    private val snapshots =
-        QueueSnapshots(PreferenceUtil::decodeTaskListBackup) { PreferenceUtil.encodeTaskListBackup(it) }
+    private val scheduler = QueueScheduler(scope, gate, ::refreshLimit, ::runTask)
 
     init {
         scope.launch {
@@ -165,7 +157,7 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
 
     private fun cancelRunning(task: Task, active: DownloadState.Cancelable): Boolean {
         if (active.waitingForRetry) active.job.cancel()
-        else if (!App.cancelProcess(active.runId, active.job)) return false
+        else if (!engine.cancelProcess(active.runId, active.job)) return false
         notifications.cancel(task)
         return true
     }
@@ -210,10 +202,9 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
     override fun refreshLimit() = schedule()
 
     private fun schedule() {
-        val active = scheduler.schedule(taskStateMap, QUEUE_LIMIT.getInt())
+        val active = scheduler.schedule(taskStateMap, limit())
         queue.publish()
-        if (active) App.startService(this)
-        else App.stopService(this)
+        setServiceActive(active)
         snapshots.request()
     }
 
@@ -232,7 +223,7 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
             synchronized(this) {
                 val current = taskStateMap[task]
                 val running = current?.downloadState as? Running
-                val now = SystemClock.elapsedRealtime()
+                val now = nowMillis()
                 if (running != null && running.ownedBy(job)) {
                     output?.appendLine(text)
                     if (!ui.due(now)) return@synchronized
@@ -250,26 +241,18 @@ class DownloaderV2Impl(appContext: Context) : DownloaderV2, KoinComponent {
         suspend fun attempt(): Task.State {
             return when {
                 fetch -> {
-                    val info = DownloadEngine.fetchVideoInfoFromUrl(
+                    val info = engine.fetchVideoInfoFromUrl(
                         url = task.url, playlistIndex = (task.type as? TypeInfo.Playlist)?.index,
                         preferences = task.preferences, taskKey = runId,
                     ).getOrThrow()
                     Task.State(ReadyWithInfo, info, Task.ViewState.fromVideoInfo(info))
                 }
                 custom != null -> {
-                    val response = DownloadEngine.executeCustomCommandTask(
-                        task.url, runId, custom.template, task.preferences, progress
-                    ).getOrThrow()
-                    state.copy(
-                        downloadState = Completed(null),
-                        commandLog = response.out + "\n" + response.err,
-                    )
+                    val log = engine.executeCommand(task, runId, custom.template, progress).getOrThrow()
+                    state.copy(downloadState = Completed(null), commandLog = log)
                 }
                 else -> {
-                    val paths = DownloadEngine.downloadVideo(
-                        videoInfo = state.videoInfo, taskId = runId,
-                        downloadPreferences = task.preferences, progressCallback = progress,
-                    ).getOrThrow()
+                    val paths = engine.downloadVideo(task, runId, state.videoInfo, progress).getOrThrow()
                     state.copy(downloadState = Completed(paths.firstOrNull()))
                 }
             }

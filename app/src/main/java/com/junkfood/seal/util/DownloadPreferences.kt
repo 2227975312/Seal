@@ -1,6 +1,7 @@
 package com.junkfood.seal.util
 
 import android.media.MediaCodecList
+import com.junkfood.seal.download.media.VideoClip
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.getString

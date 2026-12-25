@@ -1,25 +1,25 @@
 package com.junkfood.seal
 
 import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
 import com.junkfood.seal.download.Task.RestartableAction.*
 import com.junkfood.seal.download.Task.TypeInfo
+import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.download.UpdateInterval
 import com.junkfood.seal.download.ownedBy
+import com.junkfood.seal.download.request.containsArchiveEntry
 import com.junkfood.seal.download.restartState
-import com.junkfood.seal.util.containsArchiveEntry
-import com.junkfood.seal.download.Task
-import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.Job
 import org.junit.Assert.*
 import org.junit.Test
 

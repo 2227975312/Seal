@@ -1,5 +1,29 @@
 # 回归验收 · 2.0.0-alpha.7
 
+## 2026-12-25 下载依赖注入
+
+Windows、JDK 21，Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功。38 项 JVM 测试全部通过。新增测试使用替身目录核对音频、视频、私有目录和 Cookie 文件路径，并通过替身引擎验证真实队列重启或移除后的迟到进度、过期取消、通知归属和服务启停。
+
+使用全新 Android 17 x86_64 临时模拟器（16 KB 内存页），安装本轮 Debug 和测试包，使用独立测试标记和本地 HTTP 服务。
+
+- `batch`、`cancelRunning`、`transientServerFailure`、`realMedia` 和 `ExampleInstrumentedTest` 9 项通过。覆盖更新互斥、并发与取消、等待重试时取消、服务恢复后重试、视频和音频流及历史记录。
+- `interruptTransfer` 写出检查点后确认 `DownloadService` 在运行，强停调试应用。`recoverTransfer` 通过，任务标识、恢复状态、Range 偏移与最终文件内容均符合预期。
+- 用回环测试地址通过系统分享 Intent 冷启动 `QuickDownloadActivity`，确认「下载前设置」显示下载类型和格式选项。未从该面板提交下载。
+
+本轮未测 SD 卡转存、跨版本升级、Release 或 ARM64 真机。
+
+## 2026-12-25 下载职责拆分
+
+Windows、JDK 21，Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功。36 项 JVM 测试通过，其中新增的 4 项 `DownloadRequestTest` 检查自定义排序与预设回退、显式格式与音频转换优先级、播放列表和单项 JSON 模式、多链接命令参数。
+
+在全新 Android 17 x86_64 临时模拟器（16 KB 内存页）安装当前 Debug 和测试包，写入独立测试标记，下载样本由本地 HTTP 服务提供。
+
+- `batch` 通过（9.208 秒）。并发上限为 2，核对 5 条命令的去重、取消重启和输出内容。
+- `realMedia` 通过（14.340 秒）。核对历史记录，ffprobe 确认视频包含音视频流，仅音频文件没有视频流。
+- `ExampleInstrumentedTest` 9 项通过（7.657 秒），包括媒体信息解析和字幕参数检查。
+
+本轮未实测 SD 卡转存、跨版本升级、Release 或 ARM64 真机。
+
 ## 2026-12-20 下载状态迁移
 
 Windows、JDK 21、离线 Gradle Wrapper 构建 Debug 和测试 APK 成功。32 项 JVM 测试通过，新增快照只读性、历史快照隔离、进度订阅和重新订阅检查。下载模块已无 Compose 导入。

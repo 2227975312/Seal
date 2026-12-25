@@ -1,5 +1,6 @@
 package com.junkfood.seal.util
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -21,6 +22,19 @@ internal class EngineGate {
     suspend fun awaitAvailable() {
         readers.first { it >= 0 }
     }
+
+    suspend fun <T> runAfterInitialization(
+        awaitInitialization: suspend () -> Unit,
+        block: suspend () -> T,
+    ): Result<T> =
+        try {
+            awaitInitialization()
+            Result.success(read(block))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (th: Throwable) {
+            Result.failure(th)
+        }
 
     suspend fun <T> read(block: suspend () -> T): T {
         while (!tryEnter()) awaitAvailable()

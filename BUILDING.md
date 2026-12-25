@@ -23,7 +23,9 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 ## 下载模块维护
 
-主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。配置页可直接调用 `util/DownloadEngine.kt` 预览格式或播放列表。确认后由 `DownloaderV2Impl` 管理任务状态、取消和重启，并调用引擎解析与下载。`download/` 下的四个组件可通过 `QueueComponentsTest` 分别验证。
+主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。应用层在 `DownloadModule.kt` 装配依赖。配置页预览和队列执行共用 `DownloadEngine` 单例，生产实现为 `YtdlpEngine`。取消使用对应的任务标识和协程。队列、引擎和 yt-dlp 更新必须共用同一个 `engineGate`。
+
+修改存储位置时，通过 `DownloadFiles` 在构建请求时读取最新目录。服务绑定使用队列独有的所有者标识，启动和停止时必须使用同一对象。排查队列行为时，可参考 `DownloaderInjectionTest` 直接构造队列，替换引擎、通知、快照、重试、并发上限、服务回调和时钟。`download/` 下的四个组件可通过 `QueueComponentsTest` 分别验证。
 
 | 组件 | 维护要点 |
 | --- | --- |
@@ -38,16 +40,19 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 命令详情按 `Task.id` 定位，导航时对 ID 做 URI 编码。每轮执行用独立的 `runId` 标识原生进程和取消通知。运行标识和完整命令日志仅保留在内存中。更新 yt-dlp 时，`util/EngineGate.kt` 等待队列和配置页释放引擎，更新结束后恢复调度。新增引擎调用时注意避免在更新内部再次申请读权限。
 
-| 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/util/`） |
-| --- | --- |
-| 偏好快照、默认值、队列序列化 | `DownloadPreferences.kt` |
-| 音视频格式优先级、排序字段 | `FormatSelector.kt` |
-| 解析与下载共用的参数、字幕、音频和视频选项 | `YtdlpOptions.kt` |
-| 下载目录、归档检查、播放列表条目与输出模板 | `MediaRequest.kt` |
-| WebView 和导入 Cookie 的合并及写入 | `DownloadCookies.kt` |
-| 文件扫描、移动和历史记录 | `DownloadHistory.kt` |
+引擎负责执行请求、解析返回值和清理临时命令配置。格式选择只根据偏好计算排序字段，由请求构建代码写入 yt-dlp 参数。下载完成后，媒体处理代码负责扫描、转存和记录历史。通用文件和文本操作保留在 `util/FileUtil.kt` 和 `util/TextUtil.kt`。
 
-修改下载偏好时，注意旧队列使用的序列化名称和字段，任务 ID 还依赖偏好的哈希值。修改请求参数后，运行 `DownloadEngineTest` 和模拟器测试。后者使用本地 HTTP 服务探测视频信息，并分别检查音频、视频的字幕选项。
+| 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/`） |
+| --- | --- |
+| 偏好快照、默认值、队列序列化 | `util/DownloadPreferences.kt` |
+| 音视频格式优先级、排序字段 | `download/format/FormatSelector.kt` |
+| 信息解析请求、自定义命令、字幕和音视频参数 | `download/request/YtdlpOptions.kt` |
+| 下载目录、归档检查、播放列表条目与输出模板 | `download/request/MediaRequest.kt` |
+| WebView 和导入 Cookie 的合并及写入 | `util/DownloadCookies.kt` |
+| 视频、播放列表和格式数据 | `download/media/VideoInfo.kt` |
+| 文件扫描、SD 卡转存和历史记录 | `download/media/MediaFiles.kt`、`download/media/DownloadHistory.kt` |
+
+修改下载偏好时，注意旧队列使用的序列化名称和字段，任务 ID 还依赖偏好的哈希值。修改请求参数后，运行 `DownloadEngineTest`、`DownloadRequestTest` 和模拟器测试。后者使用本地 HTTP 服务探测视频信息，并分别检查音频、视频的字幕选项。
 
 ## 16 KB 内存页
 

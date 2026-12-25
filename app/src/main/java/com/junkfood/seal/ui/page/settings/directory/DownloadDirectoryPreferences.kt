@@ -1,10 +1,5 @@
 package com.junkfood.seal.ui.page.settings.directory
 
-import com.junkfood.seal.util.OUTPUT_TEMPLATE_ID
-import com.junkfood.seal.util.OUTPUT_TEMPLATE_DEFAULT
-import com.junkfood.seal.util.BASENAME
-import com.junkfood.seal.util.EXTENSION
-import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -72,8 +67,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.junkfood.seal.App
 import com.junkfood.seal.R
+import com.junkfood.seal.download.request.BASENAME
+import com.junkfood.seal.download.request.EXTENSION
+import com.junkfood.seal.download.request.OUTPUT_TEMPLATE_DEFAULT
+import com.junkfood.seal.download.request.OUTPUT_TEMPLATE_ID
 import com.junkfood.seal.ui.common.booleanState
 import com.junkfood.seal.ui.common.stringState
 import com.junkfood.seal.ui.component.BackButton

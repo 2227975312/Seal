@@ -1,13 +1,9 @@
-package com.junkfood.seal.util
+package com.junkfood.seal.download.request
 
-import com.junkfood.seal.App
-import com.junkfood.seal.App.Companion.audioDownloadDir
-import com.junkfood.seal.App.Companion.context
-import com.junkfood.seal.App.Companion.videoDownloadDir
 import com.junkfood.seal.R
-import com.junkfood.seal.util.FileUtil.getArchiveFile
-import com.junkfood.seal.util.FileUtil.getExternalTempDir
-import com.junkfood.seal.util.FileUtil.getSdcardTempDir
+import com.junkfood.seal.download.media.VideoInfo
+import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.isNumberInRange
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.util.Locale
@@ -43,12 +39,14 @@ internal fun buildMediaRequest(
     playlistUrl: String,
     playlistItem: Int,
     downloadPreferences: DownloadPreferences,
+    files: DownloadFiles,
+    message: (Int) -> String,
 ): MediaRequest = with(downloadPreferences) {
     val url =
         playlistUrl.ifEmpty {
             videoInfo.originalUrl
                 ?: videoInfo.webpageUrl
-                ?: throw YoutubeDLException(context.getString(R.string.fetch_info_error_msg))
+                ?: throw YoutubeDLException(message(R.string.fetch_info_error_msg))
         }
     val request = YoutubeDLRequest(url)
     val pathBuilder = StringBuilder()
@@ -56,17 +54,17 @@ internal fun buildMediaRequest(
 
     request.apply {
         addOption("--no-mtime")
-        applySourceOptions(downloadPreferences)
+        applySourceOptions(downloadPreferences, files)
         if (debug) {
             addOption("-v")
         }
         if (useDownloadArchive) {
-            val archiveFile = context.getArchiveFile()
+            val archiveFile = files.archive
             val entry = "${videoInfo.extractor} ${videoInfo.id}"
             if (archiveFile.useLines { lines -> lines.containsArchiveEntry(entry) }) {
-                throw YoutubeDLException(context.getString(R.string.download_archive_error))
+                throw YoutubeDLException(message(R.string.download_archive_error))
             } else {
-                useDownloadArchive()
+                useDownloadArchive(files)
             }
         }
 
@@ -89,17 +87,16 @@ internal fun buildMediaRequest(
             addOption("--concurrent-fragments", concurrentFragments)
         }
 
-        if (extractAudio || (videoInfo.vcodec == "none")) {
-            if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
-            else pathBuilder.append(audioDownloadDir)
+        val audio = extractAudio || videoInfo.vcodec == "none"
+        pathBuilder.append(files.directory(audio, privateDirectory))
+        if (audio) {
             addOptionsForAudioDownloads(
                 id = videoInfo.id,
                 preferences = downloadPreferences,
                 playlistUrl = playlistUrl,
+                files = files,
             )
         } else {
-            if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
-            else pathBuilder.append(videoDownloadDir)
             addOptionsForVideoDownloads(downloadPreferences)
         }
         if (sponsorBlock) {
@@ -115,7 +112,7 @@ internal fun buildMediaRequest(
         }
 
         if (sdcard) {
-            addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
+            addOption("-P", files.sdcardTemp(videoInfo.id).absolutePath)
         } else {
             addOption("-P", pathBuilder.toString())
         }
@@ -130,7 +127,7 @@ internal fun buildMediaRequest(
             addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
         }
         if (!sdcard)
-            addOption("-P", "temp:" + getExternalTempDir())
+            addOption("-P", "temp:" + files.temp)
 
         if (splitByChapter) {
             addOption("-o", OUTPUT_TEMPLATE_CHAPTERS)

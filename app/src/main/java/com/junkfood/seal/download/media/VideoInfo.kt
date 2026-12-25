@@ -1,4 +1,4 @@
-package com.junkfood.seal.util
+package com.junkfood.seal.download.media
 
 import kotlin.math.roundToInt
 import kotlinx.serialization.SerialName
