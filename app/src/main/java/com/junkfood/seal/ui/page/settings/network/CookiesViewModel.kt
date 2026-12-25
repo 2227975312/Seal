@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class CookiesViewModel : ViewModel() {
     companion object {
@@ -39,6 +40,17 @@ class CookiesViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseUtil.deleteCookieProfile(cookieProfile)
             DownloadCookies.refreshCookies()
+        }
+    }
+
+    internal fun removeRows(rows: List<CookieRow>, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = withContext(Dispatchers.IO) {
+                val result = runCatching { removeCookieRows(rows) }
+                DownloadCookies.refreshCookies()
+                result.isSuccess
+            }
+            done(success)
         }
     }
 

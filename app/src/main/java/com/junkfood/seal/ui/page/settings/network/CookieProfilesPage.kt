@@ -24,6 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.TextButton
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -31,7 +37,6 @@ import androidx.compose.material.icons.outlined.Cookie
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FileCopy
-import androidx.compose.material.icons.outlined.GeneratingTokens
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -89,7 +94,6 @@ import com.junkfood.seal.ui.component.PasteFromClipBoardButton
 import com.junkfood.seal.ui.component.PreferenceItemVariant
 import com.junkfood.seal.ui.component.PreferenceSwitchWithContainer
 import com.junkfood.seal.ui.component.SealDialog
-import com.junkfood.seal.ui.component.TextButtonWithIcon
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.ui.theme.generateLabelColor
 import com.junkfood.seal.util.COOKIES
@@ -131,6 +135,7 @@ fun CookieProfilePage(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
+    var managing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<CookieImport?>(null) }
     val clipboard = LocalClipboard.current.nativeClipboard
@@ -175,6 +180,17 @@ fun CookieProfilePage(
         CookieEditor(initial, onClose = { draft = null }) { data, parsed ->
             cookiesViewModel.updateCookieProfile(data.profile(state.editingCookieProfile.id, parsed))
             draft = null
+        }
+        return
+    }
+
+    if (managing) {
+        CookieManagerPage(cookies, cookiesViewModel, close = {
+            managing = false
+            shouldUpdateCookies = true
+        }) { profile ->
+            cookiesViewModel.setEditingProfile(profile)
+            draft = profile.imported()
         }
         return
     }
@@ -282,6 +298,12 @@ fun CookieProfilePage(
                     },
                 )
             }
+            item {
+                PreferenceItemVariant(
+                    title = stringResource(R.string.cookie_manage),
+                    icon = Icons.Outlined.Cookie,
+                ) { managing = true }
+            }
             itemsIndexed(cookies) { _, item ->
                 PreferenceItemVariant(
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -368,7 +390,16 @@ fun CookieGeneratorDialog(
     val profile = state.editingCookieProfile
     val url = profile.url
 
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { CookieManager.getInstance().flush() } }
+    val target = normalizeLoginUrl(url)
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun openPage() {
+        cookiesViewModel.updateUrl(target ?: return)
+        focus.clearFocus()
+        keyboard?.hide()
+        onDismissRequest()
+        navigateToCookieGeneratorPage()
+    }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         icon = { Icon(Icons.Outlined.Cookie, null) },
@@ -385,20 +416,19 @@ fun CookieGeneratorDialog(
                             cookiesViewModel.updateUrl(matchUrlFromClipboard(it))
                         }
                     },
-                    maxLines = 1,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { openPage() }),
                 )
-
-                TextButtonWithIcon(
-                    onClick = { navigateToCookieGeneratorPage() },
-                    icon = Icons.Outlined.GeneratingTokens,
-                    text = stringResource(id = R.string.generate_new_cookies),
-                )
+                TextButton(enabled = target != null, onClick = { openPage() }) {
+                    Text(stringResource(R.string.generate_new_cookies))
+                }
             }
         },
         dismissButton = { DismissButton { onDismissRequest() } },
         confirmButton = {
-            ConfirmButton(enabled = url.isNotEmpty()) {
+            ConfirmButton(enabled = target != null) {
+                cookiesViewModel.updateUrl(target ?: return@ConfirmButton)
                 cookiesViewModel.updateCookieProfile()
                 onDismissRequest()
             }
@@ -549,4 +579,10 @@ private fun CookiesQuickSettingsDialogPreview() {
             onCookiesToggled = { isCookiesEnabled = it },
         )
     }
+}
+
+internal fun normalizeLoginUrl(input: String): String? {
+    val raw = input.trim()
+    val url = (if ("://" in raw) raw else "https://$raw").toHttpUrlOrNull() ?: return null
+    return url.toString().takeIf { url.username.isEmpty() && url.password.isEmpty() }
 }

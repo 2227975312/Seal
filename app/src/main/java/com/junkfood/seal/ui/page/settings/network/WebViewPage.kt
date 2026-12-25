@@ -20,7 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.core.view.doOnLayout
+import android.view.ViewGroup.LayoutParams
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,11 +62,6 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                         )
                     }
                 },
-                actions = {
-                    TextButton(onClick = onDismissRequest) {
-                        Text(text = stringResource(id = R.string.close))
-                    }
-                },
             )
         },
     ) { paddingValues ->
@@ -74,6 +70,7 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                 modifier = Modifier.padding(paddingValues).fillMaxSize(),
                 factory = { context ->
                     WebView(context).apply {
+                        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
                         browser = this
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
@@ -90,10 +87,13 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                             javaScriptCanOpenWindowsAutomatically = true
                             javaScriptEnabled = true
                             domStorageEnabled = true
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            textZoom = 100
                             USER_AGENT_STRING.updateString(userAgentString)
                         }
                         cookieManager.setAcceptThirdPartyCookies(this, true)
-                        loadUrl(websiteUrl)
+                        doOnLayout { if (browser === this) loadUrl(websiteUrl) }
                     }
                 },
                 onRelease = { view ->

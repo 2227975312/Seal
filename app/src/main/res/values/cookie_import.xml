@@ -17,4 +17,15 @@
     <string name="cookie_auto">自动识别格式</string>
     <string name="cookie_delete_import">删除“%1$s”及其导入的全部 Cookie？</string>
     <string name="cookie_sync_error">无法更新下载使用的 Cookie 文件。</string>
+    <string name="cookie_manage">管理全部 Cookie</string>
+    <string name="cookie_search">搜索域名或 Cookie 名称</string>
+    <string name="cookie_cleanup">清理过期项</string>
+    <string name="cookie_partial">部分 Cookie 无法读取或删除，请重新进入此页核对。</string>
+    <string name="cookie_empty">没有匹配的 Cookie</string>
+    <string name="cookie_delete_group">删除这 %1$d 项</string>
+    <string name="cookie_session">会话 Cookie</string>
+    <string name="cookie_expiry">到期时间：%1$s</string>
+    <string name="cookie_copy">复制值</string>
+    <string name="cookie_edit_source">编辑导入配置</string>
+    <string name="cookie_remove_rows">删除选中的 %1$d 个 Cookie？这可能会退出登录。导入配置中的剩余项将以 Netscape 格式保存，空配置将被移除。</string>
 </resources>

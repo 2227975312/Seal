@@ -22,7 +22,7 @@ private fun VideoInfo.toDownloadedVideoInfo(
         )
     }
 
-internal fun onFinishDownloading(
+internal suspend fun onFinishDownloading(
     preferences: DownloadPreferences,
     videoInfo: VideoInfo,
     downloadPath: String,
@@ -41,11 +41,12 @@ internal fun onFinishDownloading(
     }
     return files.map { paths ->
         if (preferences.privateMode) return@map emptyList()
-        paths.onEach { path ->
+        val entries = paths.map { path ->
             val entry = videoInfo.toDownloadedVideoInfo(videoPath = path)
-            DatabaseUtil.insertInfo(
-                if (preferences.splitByChapter) entry.copy(videoTitle = path.getFileName()) else entry
-            )
+            if (preferences.splitByChapter) entry.copy(videoTitle = path.getFileName()) else entry
         }
+        // Commit every output before the queue reports completion.
+        DatabaseUtil.insertHistory(entries)
+        paths
     }
 }

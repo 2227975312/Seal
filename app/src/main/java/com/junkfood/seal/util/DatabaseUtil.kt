@@ -19,6 +19,8 @@ object DatabaseUtil {
     private val db = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
     private val dao = db.videoInfoDao()
 
+    suspend fun insertHistory(entries: List<DownloadedVideoInfo>) = dao.insertHistory(entries)
+
     fun insertInfo(vararg infoList: DownloadedVideoInfo) {
         applicationScope.launch(Dispatchers.IO) {
             infoList.forEach { dao.insertInfoDistinctByPath(it) }

@@ -44,6 +44,11 @@ interface VideoInfoDao {
         if (getInfoByPath(path) == null) insert(videoInfo)
     }
 
+    @Transaction
+    suspend fun insertHistory(entries: List<DownloadedVideoInfo>) {
+        entries.forEach { insertInfoDistinctByPath(it) }
+    }
+
     @Delete suspend fun deleteInfo(vararg info: DownloadedVideoInfo)
 
     @Delete @Transaction suspend fun deleteInfoList(idList: List<DownloadedVideoInfo>)

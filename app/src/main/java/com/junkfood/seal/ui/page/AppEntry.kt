@@ -142,6 +142,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
             ) {
                 animatedComposable(Route.HOME) {
                     DownloadPageV2(
+                        onHistory = { navController.navigate(Route.DOWNLOADS) { launchSingleTop = true } },
                         dialogViewModel = dialogViewModel,
                         onMenuOpen = {
                             view.slightHapticFeedback()

@@ -147,30 +147,13 @@ enum class Filter {
             Finished -> stringResource(R.string.status_completed)
         }
 
-    fun predict(entry: Pair<Task, Task.State>): Boolean {
-        if (this == All) return true
-        val state = entry.second.downloadState
-        return when (this) {
-            Downloading -> {
-                when (state) {
-                    is FetchingInfo,
-                    Idle,
-                    ReadyWithInfo,
-                    is Running -> true
-                    else -> false
-                }
-            }
-            Canceled -> {
-                state is Error || state is Task.DownloadState.Canceled
-            }
-            Finished -> {
-                state is Completed
-            }
-            else -> {
-                true
-            }
+    fun matches(state: Task.DownloadState): Boolean =
+        when (this) {
+            All -> state !is Completed
+            Downloading -> state is FetchingInfo || state == Idle || state == ReadyWithInfo || state is Running
+            Canceled -> state is Error || state is Task.DownloadState.Canceled
+            Finished -> false // Opens Room history instead of filtering the queue.
         }
-    }
 }
 
 sealed interface UiAction {
@@ -198,6 +181,7 @@ sealed interface UiAction {
 fun DownloadPageV2(
     modifier: Modifier = Modifier,
     onMenuOpen: (() -> Unit) = {},
+    onHistory: () -> Unit = {},
     dialogViewModel: DownloadDialogViewModel,
     downloader: DownloaderV2 = koinInject(),
 ) {
@@ -210,6 +194,7 @@ fun DownloadPageV2(
 
     DownloadPageImplV2(
         modifier = modifier,
+        onHistory = onHistory,
         taskDownloadStateMap = downloader.getTaskStateMap(),
         downloadCallback = {
             view.slightHapticFeedback()
@@ -319,12 +304,13 @@ fun DownloadPageImplV2(
     taskDownloadStateMap: SnapshotStateMap<Task, Task.State>,
     downloadCallback: () -> Unit = {},
     onMenuOpen: (() -> Unit) = {},
+    onHistory: () -> Unit = {},
     onActionPost: (Task, UiAction) -> Unit,
 ) {
     var activeFilter by remember { mutableStateOf(Filter.All) }
     val filteredMap by
         remember(activeFilter) {
-            derivedStateOf { taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) } }
+            derivedStateOf { taskDownloadStateMap.filterValues { activeFilter.matches(it.downloadState) } }
         }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -342,10 +328,9 @@ fun DownloadPageImplV2(
         }
     }
 
-    LaunchedEffect(selectedTask, taskDownloadStateMap.size) {
-        if (!taskDownloadStateMap.contains(selectedTask)) {
-            selectedTask == null
-        }
+    val selectedState = selectedTask?.let { filteredMap[it] }
+    LaunchedEffect(selectedTask, selectedState == null) {
+        if (selectedState == null) selectedTask = null
     }
 
     Scaffold(
@@ -400,7 +385,9 @@ fun DownloadPageImplV2(
                                     ),
                                 selected = activeFilter == filter,
                                 onClick = {
-                                    if (activeFilter == filter) {
+                                    if (filter == Filter.Finished) {
+                                        onHistory()
+                                    } else if (activeFilter == filter) {
                                         scope.launch { lazyListState.animateScrollToItem(0) }
                                         scope.launch {
                                             val initialValue = headerOffset
@@ -513,7 +500,7 @@ fun DownloadPageImplV2(
     }
     if (selectedTask != null) {
         val task = selectedTask!!
-        val (downloadState, _, viewState) = taskDownloadStateMap[task] ?: return
+        val (downloadState, _, viewState) = selectedState ?: return
         SealModalBottomSheet(
             sheetState = sheetState,
             contentPadding = PaddingValues(),

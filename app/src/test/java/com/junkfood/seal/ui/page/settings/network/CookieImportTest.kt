@@ -51,4 +51,42 @@ class CookieImportTest {
             assertTrue(runCatching { CookieImport("", site, "x=y").parseForTest() }.isFailure)
         }
     }
+
+    @Test fun loginUrlRequiresHttpAndRejectsCredentials() {
+        assertEquals("https://example.com/", normalizeLoginUrl(" example.com "))
+        assertEquals("http://example.com/path", normalizeLoginUrl("http://example.com/path"))
+        for (url in listOf("", "https://", "file:///tmp", "javascript:alert(1)", "https://u:p@example.org"))
+            assertNull(normalizeLoginUrl(url))
+    }
+
+    @Test fun expiryConversionAndPrecedence() {
+        assertEquals(0L, chromiumExpirySeconds(0))
+        assertEquals(1893456000L, chromiumExpirySeconds(13537929600000000L))
+        val web = Cookie("example.org", "a", "session", false)
+        val expired = web.copy(value = "old", expiry = 1)
+        assertEquals(listOf(web), mergeCookies(listOf(expired), listOf(web)))
+        assertFalse(web.expired())
+        assertTrue(expired.expired(1))
+    }
+
+    @Test fun deletionTargetsExactScopeWithoutSendingStoredValue() {
+        val cookie = Cookie("example.org", "sid", "dummy", false, "/media", httpOnly = true)
+        assertEquals("sid=; Max-Age=0; Path=/media; Secure; HttpOnly", cookie.expirationHeader())
+        assertTrue(cookie.copy(domain = ".example.org", includeSubdomains = true)
+            .expirationHeader().contains("; Domain=.example.org;"))
+        assertTrue(runCatching { cookie.copy(path = "/; Domain=other").expirationHeader() }.isFailure)
+    }
+
+    @Test fun inventoryRetainsShadowedAndDuplicateRows() {
+        val data = CookieImport("demo", "example.org", "a=one; a=two")
+        val rows = data.parseForTest()
+        val profile = data.profile(4, rows)
+        val inventory = inventory(listOf(profile), listOf(rows.first()))
+        assertEquals(listOf(0, 1, 0), inventory.map { it.index })
+        assertEquals(listOf(4, 4, null), inventory.map { it.profile?.id })
+        val updated = requireNotNull(profile.withoutRows(setOf(0)))
+        assertEquals(4, updated.id)
+        assertEquals(rows.drop(1), updated.imported()?.parse())
+        assertNull(updated.withoutRows(setOf(0)))
+    }
 }
