@@ -31,8 +31,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
-      - name: Sign main branch debug APK
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Sign trusted debug APK with the Seal key
+        id: sign
+        if: >-
+          (github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+          (github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/fix/cookies-and-download-history')
         uses: ./.github/actions/sign-apk
         with:
           source: app/build/outputs/apk/debug/app-debug.apk
@@ -43,7 +48,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       - name: Keep default debug signature for other builds
-        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        if: steps.sign.outcome == 'skipped'
         run: cp app/build/outputs/apk/debug/app-debug.apk Seal-debug.apk
       - run: python3 tools/check_apk.py debug Seal-debug.apk
       - uses: actions/upload-artifact@v7
