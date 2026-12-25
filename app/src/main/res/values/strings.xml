@@ -26,7 +26,7 @@
     <string name="ytdlp_update">点击更新 yt-dlp</string>
     <string name="ytdlp_update_action">更新 yt-dlp</string>
     <string name="delete_info">从下载记录移除</string>
-    <string name="delete_info_msg">从下载记录中永久移除 “%1$s” 吗？</string>
+    <string name="delete_info_msg">从下载记录中永久移除 “%1$s” 吗？防重复下载归档将保留，如需重下请在设置中清除对应归档。</string>
     <string name="confirm">确认</string>
     <string name="dismiss">取消</string>
     <string name="downloads_history">下载记录</string>
@@ -171,7 +171,7 @@
     <string name="download_task_count">%1$d 下载任务</string>
     <string name="recently_added">最近添加</string>
     <string name="multiselect_item_count">%1$d 视频，%2$d 音频</string>
-    <string name="delete_multiple_items_msg">从下载记录中永久删除 %1$d 条记录吗？</string>
+    <string name="delete_multiple_items_msg">从下载记录中永久删除 %1$d 条记录吗？防重复下载归档将保留，如需重下请在设置中清除对应归档。</string>
     <string name="sponsorblock_desc">使用 SponsorBlock API 移除视频中的片段</string>
     <string name="sponsorblock_categories_desc">指定要从视频中移除的片段类别</string>
     <string name="sponsorblock_categories">SponsorBlock 分类标记</string>
@@ -409,7 +409,7 @@
     </plurals>
     <string name="custom_format_selection_desc">选择格式和字幕并进一步定制</string>
     <string name="task_added">已添加任务到队列</string>
-    <string name="you_ll_find_your_downloads_here">你会在这里找到下载文件</string>
+    <string name="you_ll_find_your_downloads_here">下载任务会显示在这里，已下载文件请查看“已完成”</string>
     <string name="download_hint">轻按下载按钮或分享视频链接到本应用来启动下载</string>
     <string name="status_downloaded">已下载</string>
     <string name="all">全部</string>

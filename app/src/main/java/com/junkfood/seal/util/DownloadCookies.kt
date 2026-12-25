@@ -7,6 +7,7 @@ import androidx.annotation.CheckResult
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.page.settings.network.Cookie
+import com.junkfood.seal.ui.page.settings.network.chromiumExpirySeconds
 import com.junkfood.seal.ui.page.settings.network.imported
 import com.junkfood.seal.ui.page.settings.network.mergeCookies
 import com.junkfood.seal.ui.page.settings.network.parse
@@ -26,10 +27,11 @@ internal object DownloadCookies {
         const val EXPIRY = "expires_utc"
         const val HOST = "host_key"
         const val PATH = "path"
+        const val HTTP_ONLY = "is_httponly"
     }
 
     @CheckResult
-    private fun webCookies(): Result<List<Cookie>> = runCatching {
+    fun webCookies(): Result<List<Cookie>> = runCatching {
         CookieManager.getInstance().run {
             if (!hasCookies()) return@runCatching emptyList()
             flush()
@@ -48,6 +50,7 @@ internal object DownloadCookies {
                         CookieScheme.NAME,
                         CookieScheme.VALUE,
                         CookieScheme.SECURE,
+                        CookieScheme.HTTP_ONLY,
                     )
                 val cookieList = mutableListOf<Cookie>()
                 database.query("cookies", projection, null, null, null, null, null).use { cursor ->
@@ -59,15 +62,16 @@ internal object DownloadCookies {
                         val secure = cursor.getLong(cursor.getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
                         val hostKey = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.HOST))
 
-                        val host = if (!hostKey.startsWith('.')) ".$hostKey" else hostKey
                         cookieList.add(
                             Cookie(
-                                domain = host,
+                                domain = hostKey,
+                                includeSubdomains = hostKey.startsWith('.'),
+                                httpOnly = cursor.getInt(cursor.getColumnIndexOrThrow(CookieScheme.HTTP_ONLY)) == 1,
                                 name = name,
                                 value = value,
                                 path = path,
                                 secure = secure,
-                                expiry = expiry,
+                                expiry = chromiumExpirySeconds(expiry),
                             )
                         )
                     }

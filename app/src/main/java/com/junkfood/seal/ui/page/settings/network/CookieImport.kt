@@ -132,4 +132,11 @@ internal class CookieParser(private val canIncludeSubdomains: (okhttp3.HttpUrl) 
 }
 
 internal fun mergeCookies(manual: List<Cookie>, web: List<Cookie>) =
-    (manual + web).distinctBy { Triple(it.domain, it.path, it.name) }
+    (manual + web).filterNot { it.expired() }.distinctBy { Triple(it.domain, it.path, it.name) }
+
+// Chromium stores microseconds since 1601. Netscape files use Unix seconds, 0 for session.
+internal fun chromiumExpirySeconds(raw: Long): Long =
+    if (raw == 0L) 0L else (raw / 1_000_000 - 11_644_473_600).coerceAtLeast(1)
+
+internal fun Cookie.expired(now: Long = System.currentTimeMillis() / 1000) =
+    expiry != 0L && expiry <= now

@@ -23,9 +23,9 @@ private fun VideoInfo.toDownloadedVideoInfo(
         )
     }
 
-internal fun Context.onFinishDownloading(
+internal suspend fun Context.onFinishDownloading(
     storage: DownloadFiles,
-    insert: (DownloadedVideoInfo) -> Unit,
+    insert: suspend (List<DownloadedVideoInfo>) -> Unit,
     preferences: DownloadPreferences,
     videoInfo: VideoInfo,
     downloadPath: String,
@@ -43,11 +43,12 @@ internal fun Context.onFinishDownloading(
     }
     return files.map { paths ->
         if (preferences.privateMode) return@map emptyList()
-        paths.onEach { path ->
+        val entries = paths.map { path ->
             val entry = videoInfo.toDownloadedVideoInfo(videoPath = path)
-            insert(
-                if (preferences.splitByChapter) entry.copy(videoTitle = path.getFileName()) else entry
-            )
+            if (preferences.splitByChapter) entry.copy(videoTitle = path.getFileName()) else entry
         }
+        // Commit every output before the queue reports completion.
+        insert(entries)
+        paths
     }
 }

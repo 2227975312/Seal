@@ -64,7 +64,7 @@ internal class YtdlpEngine(
     private val awaitInitialization: suspend () -> Unit,
     private val cancel: (String, Job) -> Boolean,
     private val message: (Int) -> String,
-    private val finish: (DownloadPreferences, VideoInfo, String) -> Result<List<String>>,
+    private val finish: suspend (DownloadPreferences, VideoInfo, String) -> Result<List<String>>,
 ) : DownloadEngine {
     override fun cancelProcess(id: String, job: Job) = cancel(id, job)
 

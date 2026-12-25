@@ -21,10 +21,10 @@ object DatabaseUtil {
     private val dao = db.videoInfoDao()
 
     internal val history: HistoryRepository =
-        RoomHistoryRepository(dao, applicationScope) { FileUtil.deleteFile(it) }
+        RoomHistoryRepository(dao) { FileUtil.deleteFile(it) }
 
     fun insertInfo(vararg infoList: DownloadedVideoInfo) {
-        infoList.forEach(history::record)
+        applicationScope.launch { history.record(infoList.toList()) }
     }
 
     init {

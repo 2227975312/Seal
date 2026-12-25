@@ -1,5 +1,6 @@
 package com.junkfood.seal
 
+import com.junkfood.seal.ui.page.downloadv2.Filter
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
@@ -61,6 +62,13 @@ class DownloadQueueTest {
         update.cancelAndJoin()
         assertEquals(42, reader.await())
         assertEquals(1, gate.update { 1 })
+    }
+
+    @Test fun completedFilesAreNotDuplicatedInQueueFilters() {
+        for (filter in Filter.entries) assertFalse(filter.matches(Completed("/video.mp4")))
+        assertTrue(Filter.All.matches(Idle))
+        assertTrue(Filter.Downloading.matches(ReadyWithInfo))
+        assertTrue(Filter.Canceled.matches(Canceled(Download)))
     }
 
     @Test fun retryCommandAlwaysStartsFromIdle() {
