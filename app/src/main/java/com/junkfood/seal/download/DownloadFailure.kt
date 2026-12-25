@@ -11,6 +11,7 @@ internal enum class DownloadFailure(val messageId: Int) {
     ACCESS(R.string.failure_access),
     UNAVAILABLE(R.string.failure_unavailable),
     NETWORK(R.string.failure_network),
+    PROCESSING(R.string.failure_processing),
     UNKNOWN(R.string.failure_unknown),
 }
 
@@ -31,6 +32,7 @@ internal fun classifyFailure(report: String?): DownloadFailure {
         matches("timed out", "connection reset", "temporary failure in name resolution",
             "network is unreachable", "connection aborted", "remote end closed connection",
             "http error 502", "http error 503", "http error 504") -> DownloadFailure.NETWORK
+        matches("postprocessing:", "codec not currently supported in container", "ffprobe:") -> DownloadFailure.PROCESSING
         else -> DownloadFailure.UNKNOWN
     }
 }

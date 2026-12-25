@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.TextSnippet
@@ -30,6 +30,9 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import com.junkfood.seal.ui.page.downloadv2.configure.ProcessingPanel
+import com.junkfood.seal.ui.page.downloadv2.configure.rememberProcessing
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
@@ -255,9 +258,17 @@ fun SheetContent(
         }
 
         item {
-            LazyRow(
-                modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp),
+            if (downloadState is Error) {
+                Text(
+                    text = stringResource(classifyFailure(downloadState.throwable.message).messageId),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ActionButtons(
                     task = task,
@@ -269,11 +280,32 @@ fun SheetContent(
             }
         }
 
+        if (downloadState is Error && task.preferences.formatIdString.isNotEmpty()) {
+            val formats = viewState.videoFormats.orEmpty() + viewState.audioOnlyFormats.orEmpty()
+            if (formats.isNotEmpty()) {
+                item {
+                    val saved = task.preferences
+                    val processing = rememberProcessing(
+                        formats, saved.extractAudio, saved.downloadSubtitle,
+                        saved.videoClips.isNotEmpty(), saved,
+                    )
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        ProcessingPanel(processing)
+                        TextButton(onClick = {
+                            val replacement = Task(task.url, task.type, processing.options)
+                            onActionPost(task, UiAction.RetryWith(replacement))
+                            onDismissRequest()
+                        }) { Text(stringResource(R.string.retry_processing)) }
+                    }
+                }
+            }
+        }
         item { ActionSheetInfo(task = task, viewState = viewState) }
     }
 }
 
-fun LazyListScope.ActionButtons(
+@Composable
+private fun ActionButtons(
     task: Task,
     downloadState: DownloadState,
     viewState: ViewState,
@@ -282,82 +314,54 @@ fun LazyListScope.ActionButtons(
 ) {
     when (downloadState) {
         is Canceled -> {
-            item(key = "ResumeButton") {
-                ResumeButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.Resume)
-                    onDismissRequest()
-                }
+            ResumeButton {
+                onActionPost(task, UiAction.Resume)
+                onDismissRequest()
             }
         }
         is Completed -> {
-            item(key = "PlayButton") {
-                PlayButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.OpenFile(downloadState.filePath))
-                    onDismissRequest()
-                }
+            PlayButton {
+                onActionPost(task, UiAction.OpenFile(downloadState.filePath))
+                onDismissRequest()
             }
-            item(key = "ShareButton") {
-                ShareButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.ShareFile(downloadState.filePath))
-                }
+            ShareButton {
+                onActionPost(task, UiAction.ShareFile(downloadState.filePath))
             }
         }
         is Error -> {
-            item(key = "ErrorReason") {
-                Text(
-                    text = stringResource(classifyFailure(downloadState.throwable.message).messageId),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
+            ResumeButton {
+                onActionPost(task, UiAction.Resume)
+                onDismissRequest()
             }
-            item(key = "ResumeButton") {
-                ResumeButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.Resume)
-                    onDismissRequest()
-                }
-            }
-            item(key = "ErrorReportButton") {
-                ErrorReportButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.CopyErrorReport(downloadState.throwable))
-                }
+            ErrorReportButton {
+                onActionPost(task, UiAction.CopyErrorReport(downloadState.throwable))
             }
         }
         is FetchingInfo,
         ReadyWithInfo,
         Idle,
         is Running -> {
-            item(key = "CancelButton") {
-                CancelButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.Cancel)
-                    onDismissRequest()
-                }
-            }
-        }
-    }
-    if (downloadState is DownloadState.Restartable || downloadState is Completed) {
-        item(key = "DeleteButton") {
-            DeleteButton(modifier = Modifier.animateItem()) {
-                onActionPost(task, UiAction.Delete)
+            CancelButton {
+                onActionPost(task, UiAction.Cancel)
                 onDismissRequest()
             }
         }
     }
-    item(key = "CopyURLButton") {
-        CopyURLButton(modifier = Modifier.animateItem()) {
-            onActionPost(task, UiAction.CopyVideoURL)
+    if (downloadState is DownloadState.Restartable || downloadState is Completed) {
+        DeleteButton {
+            onActionPost(task, UiAction.Delete)
+            onDismissRequest()
         }
     }
-    item(key = "OpenVideoURLButton") {
-        OpenVideoURLButton(modifier = Modifier.animateItem()) {
-            onActionPost(task, UiAction.OpenVideoURL(viewState.url))
-        }
+    CopyURLButton {
+        onActionPost(task, UiAction.CopyVideoURL)
+    }
+    OpenVideoURLButton {
+        onActionPost(task, UiAction.OpenVideoURL(viewState.url))
     }
     if (!viewState.thumbnailUrl.isNullOrEmpty()) {
-        item(key = "OpenThumbnailURLButton") {
-            OpenThumbnailURLButton(modifier = Modifier.animateItem()) {
-                onActionPost(task, UiAction.OpenThumbnailURL(viewState.thumbnailUrl))
-            }
+        OpenThumbnailURLButton {
+            onActionPost(task, UiAction.OpenThumbnailURL(viewState.thumbnailUrl))
         }
     }
 }

@@ -68,15 +68,28 @@ internal object DownloadEngine {
 
         return App.runAfterInitialization {
             val media = buildMediaRequest(videoInfo, playlistUrl, playlistItem, downloadPreferences)
-            try {
+            val resultFile = if (downloadPreferences.outputContainer != null && !downloadPreferences.splitByChapter)
+                java.io.File.createTempFile("media-", ".txt", context.cacheDir)
+            else null
+            val output = try {
+                if (resultFile != null) {
+                    media.request.addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath))
+                }
                 YoutubeDL.getInstance().execute(media.request, taskId, progressCallback)
+                resultFile?.readText()?.trimEnd('\r', '\n')?.takeIf { it.isNotEmpty() }
+                    ?.let { java.io.File(it) }?.takeIf { it.isFile }?.also {
+                        probeOutput(it, downloadPreferences.extractAudio)
+                    }
             } catch (e: YoutubeDLException) {
                 // SponsorBlock can fail after yt-dlp has already written the media.
                 if (!downloadPreferences.sponsorBlock ||
                     e.message?.contains("Unable to communicate with SponsorBlock API") != true
                 ) throw e
+                null
+            } finally {
+                resultFile?.delete()
             }
-            onFinishDownloading(downloadPreferences, videoInfo, media.directory, downloadPreferences.sdcardUri)
+            onFinishDownloading(downloadPreferences, videoInfo, media.directory, downloadPreferences.sdcardUri, output)
                 .getOrThrow()
         }
     }

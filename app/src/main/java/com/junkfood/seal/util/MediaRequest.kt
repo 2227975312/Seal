@@ -89,7 +89,7 @@ internal fun buildMediaRequest(
             addOption("--concurrent-fragments", concurrentFragments)
         }
 
-        if (extractAudio || (videoInfo.vcodec == "none")) {
+        if (extractAudio || (formatIdString.isEmpty() && videoInfo.vcodec == "none")) {
             if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
             else pathBuilder.append(audioDownloadDir)
             addOptionsForAudioDownloads(
@@ -129,8 +129,12 @@ internal fun buildMediaRequest(
         if (newTitle.isNotEmpty()) {
             addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
         }
-        if (!sdcard)
-            addOption("-P", "temp:" + getExternalTempDir())
+        if (!sdcard) {
+            val root = getExternalTempDir()
+            val temp = if (outputContainer == null) root else
+                root.resolve("task-" + (url to downloadPreferences).hashCode().toUInt().toString(16))
+            addOption("-P", "temp:$temp")
+        }
 
         if (splitByChapter) {
             addOption("-o", OUTPUT_TEMPLATE_CHAPTERS)

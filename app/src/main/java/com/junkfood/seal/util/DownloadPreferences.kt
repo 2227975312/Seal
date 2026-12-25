@@ -61,6 +61,8 @@ data class DownloadPreferences(
     val forceIpv4: Boolean,
     val mergeAudioStream: Boolean,
     val mergeToMkv: Boolean,
+    val outputContainer: String? = null,
+    val embedChapters: Boolean = true,
 ) {
     companion object {
         val EMPTY =

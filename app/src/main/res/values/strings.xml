@@ -438,4 +438,15 @@
     <string name="github_mirror_desc">通过镜像下载 yt-dlp。优先从 GitHub 获取校验和，仅在无法连接时改用镜像。</string>
     <string name="github_mirror_hint">https://gh-proxy.com/</string>
     <string name="github_mirror_input_desc">留空时使用默认镜像。</string>
+    <string name="post_processing">后处理</string>
+    <string name="processing_more">展开</string>
+    <string name="processing_less">收起</string>
+    <string name="processing_chapters">嵌入章节</string>
+    <string name="container_hint">输出封装格式 · 保留原编码。仅列出适合当前音视频和嵌入选项的格式。</string>
+    <string name="container_auto">自动（%1$s）</string>
+    <string name="retry_processing">使用以上后处理设置重试</string>
+    <string name="processing_clean">仅保留音视频</string>
+    <string name="processing_tags">嵌入全部信息</string>
+    <string name="failure_processing">媒体后处理失败，请检查封装格式与嵌入选项，或复制报告查看详情。</string>
+    <string name="processing_original">原格式</string>
 </resources>

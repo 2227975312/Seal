@@ -190,6 +190,8 @@ sealed interface UiAction {
 
     data object Resume : UiAction
 
+    data class RetryWith(val replacement: Task) : UiAction
+
     data class CopyErrorReport(val throwable: Throwable) : UiAction
 }
 
@@ -222,6 +224,7 @@ fun DownloadPageV2(
             UiAction.Cancel -> downloader.cancel(task)
             UiAction.Delete -> downloader.remove(task)
             UiAction.Resume -> downloader.restart(task)
+            is UiAction.RetryWith -> downloader.restart(task, action.replacement)
             is UiAction.CopyErrorReport -> {
                 clipboardManager.copyPlainText(getErrorReport(action.throwable, task.url))
                 context.makeToast(R.string.error_copied)
@@ -785,7 +788,7 @@ internal class DownloadPageV2Test {
                 return false
             }
 
-            override fun restart(task: Task) {}
+            override fun restart(task: Task, replacement: Task) {}
 
             override fun enqueue(task: Task) {}
 

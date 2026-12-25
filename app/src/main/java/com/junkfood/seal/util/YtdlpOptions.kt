@@ -57,7 +57,7 @@ internal fun YoutubeDLRequest.addOptionsForVideoDownloads(
 ): YoutubeDLRequest =
     this.apply {
         downloadPreferences.run {
-            addOption("--add-metadata")
+            if (outputContainer == null || embedMetadata) addOption("--add-metadata")
             addOption("--no-embed-info-json")
             if (formatIdString.isNotEmpty()) {
                 addOption("-f", formatIdString)
@@ -68,14 +68,16 @@ internal fun YoutubeDLRequest.addOptionsForVideoDownloads(
                 applyFormatSorter(this, toFormatSorter())
             }
             addSubtitleOptions(downloadPreferences, video = true)
-            if (mergeToMkv) {
-                addOption("--remux-video", "mkv")
-                addOption("--merge-output-format", "mkv")
+            (outputContainer ?: "mkv".takeIf { mergeToMkv })?.let {
+                addOption("--remux-video", it)
+                addOption("--merge-output-format", it)
             }
             if (embedThumbnail) {
                 addOption("--embed-thumbnail")
             }
-            if (videoClips.isEmpty()) addOption("--embed-chapters")
+            if (videoClips.isEmpty() || outputContainer != null) {
+                addOption(if (embedChapters) "--embed-chapters" else "--no-embed-chapters")
+            }
         }
     }
 
@@ -86,7 +88,17 @@ internal fun YoutubeDLRequest.addOptionsForAudioDownloads(
 ): YoutubeDLRequest =
     this.apply {
         with(preferences) {
-            addOption("-x")
+            // ExtractAudio skips common extensions (including M4A with a FLAC stream).
+            // Selected audio-only streams need a stream copy before metadata processing.
+            if (outputContainer != null) {
+                addOption("--remux-video", outputContainer)
+                if (mergeAudioStream) addOption("--merge-output-format", "mkv")
+                addOption("--postprocessor-args", "VideoRemuxer+ffmpeg_o:-vn -sn")
+                addOption(if (embedChapters) "--embed-chapters" else "--no-embed-chapters")
+                addOption("--no-embed-info-json")
+            } else {
+                addOption("-x")
+            }
             addSubtitleOptions(preferences, video = false)
             if (formatIdString.isNotEmpty()) {
                 addOption("-f", formatIdString)
@@ -107,10 +119,11 @@ internal fun YoutubeDLRequest.addOptionsForAudioDownloads(
                 applyFormatSorter(preferences, toAudioFormatSorter())
             }
 
-            if (embedMetadata) {
-                addOption("--embed-metadata")
+            if (embedMetadata) addOption("--embed-metadata")
+            val artwork = if (outputContainer == null) embedMetadata else embedThumbnail
+            if (artwork) {
                 addOption("--embed-thumbnail")
-                addOption("--convert-thumbnails", "jpg")
+                if (!createThumbnail) addOption("--convert-thumbnails", "jpg")
 
                 if (cropArtwork) {
                     val configFile = context.getConfigFile(id)
