@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -16,6 +14,7 @@ concurrency:
 
 jobs:
   debug:
+    if: github.ref_type == 'branch' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,8 +30,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
-      - name: Sign main branch debug APK
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Sign debug APK with the Seal key
         uses: ./.github/actions/sign-apk
         with:
           source: app/build/outputs/apk/debug/app-debug.apk
@@ -42,9 +40,6 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      - name: Keep default debug signature for other builds
-        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
-        run: cp app/build/outputs/apk/debug/app-debug.apk Seal-debug.apk
       - run: python3 tools/check_apk.py debug Seal-debug.apk
       - uses: actions/upload-artifact@v7
         with:
