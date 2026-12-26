@@ -40,6 +40,27 @@ class RepositoryCompatibilityTest {
     }
 
     @Test
+    fun readsSnapshotWrittenByAlpha6WithoutRecreatingItsDefaults() {
+        val storage = Storage()
+        val raw = requireNotNull(javaClass.getResource("/queue-alpha6.json")).readText()
+        storage.data[TASK_LIST] = raw
+        val repository = JsonQueueRepository(storage)
+        val snapshot = repository.read()
+        val (task, state) = snapshot.entries.single()
+        assertEquals("alpha6", task.id)
+        assertEquals(task.id, (state.downloadState as Task.DownloadState.FetchingInfo).taskId)
+        assertEquals(16, task.preferences.concurrentFragments)
+        assertNull(task.preferences.outputContainer)
+        assertTrue(task.preferences.embedChapters)
+        assertEquals("", state.commandLog)
+        assertTrue(repository.write(snapshot).isSuccess)
+        val restored = repository.read().keys.single()
+        assertEquals(task, restored)
+        assertEquals(task.timeCreated, restored.timeCreated)
+        assertFalse(storage.data.containsKey("task_list_unreadable"))
+    }
+
+    @Test
     fun queueReadsOldFieldsAndKeepsExplicitIdsWithoutLogs() {
         val storage = Storage()
         val queue = JsonQueueRepository(storage)

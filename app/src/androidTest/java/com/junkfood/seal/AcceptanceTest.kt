@@ -79,7 +79,10 @@ class AcceptanceTest : KoinComponent {
         val state = Task.State::class.java.constructors.single { it.parameterCount == 3 }
             .newInstance(fetching, null, Task.ViewState(url = url)) as Task.State
         assertTrue(PreferenceUtil.encodeTaskListBackup(mapOf(task to state)).isSuccess)
-        assertTrue(store.decodeString(TASK_LIST).orEmpty().contains("alpha6"))
+        val raw = requireNotNull(store.decodeString(TASK_LIST))
+        assertTrue(raw.contains("alpha6"))
+        // Only the isolated alpha.6 seed writes this synthetic JVM compatibility fixture.
+        File(context.cacheDir, "queue-alpha6.json").writeText(raw)
     }
 
     @Test fun verifyUpgrade() = runBlocking {
@@ -296,8 +299,19 @@ class AcceptanceTest : KoinComponent {
                 assertTrue(audioStreams.contains("codec_type=audio"))
                 assertFalse(audioStreams.contains("codec_type=video"))
 
-                val remux = Task(url + "remux.mp4", preferences = prefs.copy(outputContainer = "mkv"))
-                queue.enqueue(remux)
+                val unavailable =
+                    Task(url + "remux.mp4", preferences = prefs.copy(formatIdString = "missing-format"))
+                queue.enqueue(unavailable)
+                await(90000) {
+                    queue.taskStates.value[unavailable]?.downloadState is Task.DownloadState.Error
+                }
+                val failed = queue.taskStates.value.getValue(unavailable)
+                assertEquals(Task.RestartableAction.Download, (failed.downloadState as Task.DownloadState.Error).action)
+                assertNotNull(failed.videoInfo)
+                val remux = Task(unavailable.url, preferences = prefs.copy(outputContainer = "mkv"))
+                queue.restart(unavailable, remux)
+                assertFalse(queue.taskStates.value.containsKey(unavailable))
+                assertEquals(failed.videoInfo, queue.taskStates.value.getValue(remux).videoInfo)
                 await(90000) {
                     val state = queue.taskStates.value[remux]?.downloadState
                     if (state is Task.DownloadState.Error) throw state.throwable
