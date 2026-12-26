@@ -6,7 +6,10 @@ import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.isNumberInRange
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 const val BASENAME = "%(title).200B"
 
@@ -32,7 +35,47 @@ private const val PLAYLIST_TITLE_SUBDIRECTORY_PREFIX = "%(playlist)s/"
 internal fun Sequence<String>.containsArchiveEntry(entry: String): Boolean =
     any { it.trim() == entry }
 
-internal data class MediaRequest(val request: YoutubeDLRequest, val directory: String)
+internal data class MediaRequest(
+    val request: YoutubeDLRequest,
+    val directory: String,
+    val temp: File?,
+)
+
+private fun MediaRequest.hasThumbnailConflict(report: String?): Boolean {
+    if (temp == null || report == null) return false
+    if (!request.hasOption("--embed-thumbnail") && !request.hasOption("--write-thumbnail")) return false
+    val prefix = "[Errno 17] File exists: "
+    return report.lineSequence().any { line ->
+        if (prefix !in line) return@any false
+        val file = File(line.substringAfter(prefix).trim().trim('\'', '"')).normalize()
+        file.startsWith(temp.absoluteFile) &&
+            file.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp", "avif")
+    }
+}
+
+internal suspend fun executeMediaRequest(
+    videoInfo: VideoInfo,
+    preferences: DownloadPreferences,
+    files: DownloadFiles,
+    message: (Int) -> String,
+    execute: (YoutubeDLRequest) -> Unit,
+): String {
+    fun build(privateTemp: Boolean) =
+        buildMediaRequest(videoInfo, "", 0, preferences, files, privateTemp, message)
+
+    val media = build(false)
+    try {
+        execute(media.request)
+        return media.directory
+    } catch (e: YoutubeDLException) {
+        if (!media.hasThumbnailConflict(e.message) || media.temp?.parentFile == files.privateTemp) throw e
+        currentCoroutineContext().ensureActive()
+        // yt-dlp stages artwork beside the media. Rebuild once without touching the old files.
+        val fallback = build(true)
+        execute(fallback.request)
+        return fallback.directory
+    }
+}
 
 internal fun buildMediaRequest(
     videoInfo: VideoInfo,
@@ -40,6 +83,7 @@ internal fun buildMediaRequest(
     playlistItem: Int,
     downloadPreferences: DownloadPreferences,
     files: DownloadFiles,
+    privateTemp: Boolean = false,
     message: (Int) -> String,
 ): MediaRequest = with(downloadPreferences) {
     val url =
@@ -49,6 +93,7 @@ internal fun buildMediaRequest(
                 ?: throw YoutubeDLException(message(R.string.fetch_info_error_msg))
         }
     val request = YoutubeDLRequest(url)
+    var temp: File? = null
     val pathBuilder = StringBuilder()
     val outputBuilder = StringBuilder()
 
@@ -127,9 +172,14 @@ internal fun buildMediaRequest(
             addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
         }
         if (!sdcard) {
-            val root = files.temp
-            val temp = if (outputContainer == null) root else
-                root.resolve("task-" + (url to downloadPreferences).hashCode().toUInt().toString(16))
+            val key = "task-" + (url to downloadPreferences).hashCode().toUInt().toString(16)
+            val fallback = files.privateTemp.resolve(key)
+            temp =
+                when {
+                    privateTemp || !fallback.list().isNullOrEmpty() -> fallback
+                    outputContainer != null -> files.temp.resolve(key)
+                    else -> files.temp
+                }
             addOption("-P", "temp:$temp")
         }
 
@@ -149,5 +199,5 @@ internal fun buildMediaRequest(
 
         addOption("-o", outputBuilder.append(output).toString())
     }
-    MediaRequest(request, pathBuilder.toString())
+    MediaRequest(request, pathBuilder.toString(), temp)
 }

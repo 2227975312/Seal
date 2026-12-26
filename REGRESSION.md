@@ -1,5 +1,29 @@
 # 回归验收 · 2.0.0-alpha.7
 
+## 2026-12-25 临时封面写入冲突
+
+Windows、JDK 21，离线构建 Debug 和测试 APK 成功。61 项 JVM 测试通过。`ThumbnailConflictTest` 检查同名 JPG 错误只切换临时路径、保留旧文件和私有目录中的续传数据。其他目录、媒体文件、权限错误不会触发该重试，第二次冲突向上报告。
+
+全新 Android 17 x86_64 临时模拟器使用回环 HTTP 服务。`embeddedCoverSurvivesTemporaryFileConflict` 在第一次执行前注入与报告同类的 `[Errno 17] File exists`，第二次用真实 yt-dlp 和 FFmpeg 处理 M4A 中的 FLAC 音轨及 JPG，ffprobe 确认输出含 FLAC 音轨和内嵌封面。完整 `ExampleInstrumentedTest` 10 项及 `realMedia` 通过。
+
+未重现 ARM64 真机文件系统返回该错误的具体原因，未访问原站点或使用真实 Cookie，未测 SD 卡和 Release。
+
+## 2026-12-25 队列生命周期自动化测试
+
+Windows、JDK 21，Gradle Wrapper 离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功，59 项 JVM 测试全部通过。新增 8 项。以下命令连续执行 3 轮，每轮 7 项队列测试均通过。
+
+```powershell
+.\gradlew.bat --offline :app:testDebugUnitTest --rerun --tests com.junkfood.seal.QueueLifecycleTest
+```
+
+- `QueueLifecycleTest` 通过真实队列和可控引擎检查解析与下载失败后的重启阶段、两个线程同时取消、原生取消失败、移除后同任务重新入队、迟到回调、两阶段等待重试时取消，以及快照恢复时保留进度并过滤完成项。
+- `RepositoryCompatibilityTest` 从[旧版队列样本](app/src/test/resources/queue-alpha6.json)读取并回写任务，检查 ID、创建时间、分片数和新增字段默认值。样本由全新临时模拟器上的 alpha.6 执行 `seedAlpha6` 生成，取自调试应用的 `cache/queue-alpha6.json`，只含本地测试数据。更新样本时保留旧版来源并核对内容。
+- 全新 Android 17 x86_64 临时模拟器，16 KB 内存页。核对 Debug 包名和三个 APK 的签名后，运行 `seedAlpha6`，备份并检查数据库及应用文件，从 200000160 覆盖升级到 200000170。安装完成后等待 5 秒，`verifyUpgrade`、`repositories`、`corruptBackup` 均首次通过。
+- 回环 HTTP 测试中 `batch`、`cancelRunning`、`transientServerFailure`、`realMedia` 和 9 项 `ExampleInstrumentedTest` 通过。`realMedia` 先用不存在的格式触发下载阶段错误，替换为 MKV 配置后检查旧任务移除、视频信息保留、文件生成和唯一历史记录。
+- `interruptTransfer` 写出检查点后确认 `DownloadService` 运行并强停调试应用。`recoverTransfer` 通过，验证恢复阶段、续传偏移和最终文件内容。
+
+本轮只修改测试和文档，未测其他版本组合、系统通知栏手动取消、Release 或 ARM64 真机。
+
 ## 2026-12-25 分支整合与数据兼容
 
 本地 main 合入 `fix/cookies-and-download-history` 和 `feature/smart-remux`，包含远程 main 的构建工作流更新。Windows、JDK 21，离线运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` 成功。最终 51 项 JVM 测试通过，无跳过。覆盖旧任务 ID、默认值、历史字段、损坏快照写入失败、Cookie 筛选与封装选择。Room schema 无变化。

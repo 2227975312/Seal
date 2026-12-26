@@ -6,8 +6,8 @@ import com.junkfood.seal.download.media.PlaylistResult
 import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.download.media.YoutubeDLInfo
 import com.junkfood.seal.download.request.DownloadFiles
-import com.junkfood.seal.download.request.buildMediaRequest
 import com.junkfood.seal.download.request.commandRequest
+import com.junkfood.seal.download.request.executeMediaRequest
 import com.junkfood.seal.download.request.playlistRequest
 import com.junkfood.seal.download.request.videoInfoRequest
 import com.junkfood.seal.util.DownloadPreferences
@@ -102,29 +102,34 @@ internal class YtdlpEngine(
         if (videoInfo == null) return Result.failure(Throwable(message(R.string.fetch_info_error_msg)))
         val downloadPreferences = task.preferences
         return execute {
-            val media = buildMediaRequest(videoInfo, "", 0, downloadPreferences, files, message)
-            val resultFile = if (downloadPreferences.outputContainer != null && !downloadPreferences.splitByChapter)
-                File.createTempFile("media-", ".txt", files.cache)
-            else null
-            val output = try {
-                if (resultFile != null) {
-                    media.request.addCommands(listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath))
+            val resultFile =
+                if (downloadPreferences.outputContainer != null && !downloadPreferences.splitByChapter)
+                    File.createTempFile("media-", ".txt", files.cache)
+                else null
+            try {
+                val directory = executeMediaRequest(videoInfo, downloadPreferences, files, message) { request ->
+                    if (resultFile != null) {
+                        request.addCommands(
+                            listOf("--print-to-file", "after_move:filepath", resultFile.absolutePath)
+                        )
+                    }
+                    try {
+                        YoutubeDL.getInstance().execute(request, taskId, progressCallback)
+                    } catch (e: YoutubeDLException) {
+                        // SponsorBlock can fail after yt-dlp has already written the media.
+                        if (!downloadPreferences.sponsorBlock ||
+                            e.message?.contains("Unable to communicate with SponsorBlock API") != true
+                        ) throw e
+                    }
                 }
-                YoutubeDL.getInstance().execute(media.request, taskId, progressCallback)
-                resultFile?.readText()?.trimEnd('\r', '\n')?.takeIf { it.isNotEmpty() }
+                val output = resultFile?.readText()?.trimEnd('\r', '\n')?.takeIf { it.isNotEmpty() }
                     ?.let { File(it) }?.takeIf { it.isFile }?.also {
                         probeOutput(it, downloadPreferences.extractAudio)
                     }
-            } catch (e: YoutubeDLException) {
-                // SponsorBlock can fail after yt-dlp has already written the media.
-                if (!downloadPreferences.sponsorBlock ||
-                    e.message?.contains("Unable to communicate with SponsorBlock API") != true
-                ) throw e
-                null
+                finish(downloadPreferences, videoInfo, directory, output).getOrThrow()
             } finally {
                 resultFile?.delete()
             }
-            finish(downloadPreferences, videoInfo, media.directory, output).getOrThrow()
         }
     }
 

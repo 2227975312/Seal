@@ -12,7 +12,9 @@ import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloadEngine
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.download.request.DownloadFiles
+import com.junkfood.seal.download.request.executeMediaRequest
 import com.junkfood.seal.download.request.addOptionsForAudioDownloads
 import com.junkfood.seal.download.request.addOptionsForVideoDownloads
 import com.junkfood.seal.util.DownloadPreferences
@@ -22,6 +24,7 @@ import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.QUEUE_LIMIT
 import com.tencent.mmkv.MMKV
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -214,6 +217,56 @@ class ExampleInstrumentedTest : KoinComponent {
         assertEquals(DataSource.MEMORY_CACHE, offline.dataSource)
         val missing = request.newBuilder().data(File(appContext.cacheDir, "missing-cover.png")).build()
         assertTrue(runBlocking { loader.execute(missing) } is ErrorResult)
+    }
+
+    @Test(timeout = 90000)
+    fun embeddedCoverSurvivesTemporaryFileConflict() {
+        awaitTools()
+        val dir = Files.createTempDirectory(appContext.cacheDir.toPath(), "artwork").toFile()
+        val files = object : DownloadFiles by get<DownloadFiles>() {
+            override val temp = dir.resolve("shared")
+            override fun directory(audio: Boolean, privateDirectory: Boolean) = dir.absolutePath
+        }
+        try {
+            val audio = dir.resolve("source.m4a")
+            appContext.runTool("ffmpeg", "-f", "lavfi", "-i", "sine=duration=1",
+                "-c:a", "flac", "-strict", "-2", "-f", "mp4", audio.path)
+            val jpg = ByteArrayOutputStream()
+            Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, jpg)
+            serveMedia(jpg.toByteArray(), "image/jpeg", "cover.jpg") { cover ->
+                serveMedia(audio.readBytes(), "audio/mp4", "source.m4a") { url ->
+                    val json = dir.resolve("sample.info.json")
+                    json.writeText(
+                        """{"id":"sample","title":"sample","extractor":"generic","extractor_key":"Generic",
+                           "webpage_url":"$url","thumbnail":"$cover","thumbnails":[{"url":"$cover"}],
+                           "formats":[{"url":"$url","format_id":"30251","acodec":"flac","vcodec":"none","ext":"m4a"}]}"""
+                    )
+                    val prefs = DownloadPreferences.EMPTY.copy(
+                        extractAudio = true, formatIdString = "30251", outputContainer = "flac",
+                        embedThumbnail = true, embedMetadata = true, outputTemplate = "%(title)s.%(ext)s",
+                    )
+                    var attempts = 0
+                    runBlocking {
+                        executeMediaRequest(VideoInfo(originalUrl = url), prefs, files, appContext::getString) { request ->
+                            val temp = request.buildCommand().single { it.startsWith("temp:") }.removePrefix("temp:")
+                            if (++attempts == 1) {
+                                throw YoutubeDLException("ERROR: [Errno 17] File exists: '$temp/sample.jpg'")
+                            }
+                            assertEquals(files.privateTemp, File(temp).parentFile)
+                            request.addOption("--load-info-json", json.path)
+                            YoutubeDL.execute(request)
+                        }
+                    }
+                    assertEquals(2, attempts)
+                    val result = dir.resolve("sample.flac")
+                    val streams = appContext.runTool("ffprobe", "-show_streams", result.path)
+                    assertTrue(streams.contains("codec_name=flac"))
+                    assertTrue(streams.contains("DISPOSITION:attached_pic=1"))
+                }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     private fun serveMedia(bytes: ByteArray, type: String, path: String, download: (String) -> Unit) {

@@ -7,6 +7,7 @@ internal interface DownloadFiles {
     val cookies: File
     val archive: File
     val temp: File
+    val privateTemp: File
 
     fun config(id: String): File
 

@@ -24,6 +24,7 @@ internal object TestDownloadFiles : DownloadFiles {
     override val archive = File("archive.txt")
     override val cookies = File("cookies.txt")
     override val temp = File("tmp")
+    override val privateTemp = File("private-tmp")
     override fun config(id: String) = cache.resolve(id)
     override fun sdcardTemp(id: String) = temp.resolve(id)
     override fun directory(audio: Boolean, privateDirectory: Boolean) =

@@ -25,6 +25,7 @@ import com.junkfood.seal.util.FileUtil.getArchiveFile
 import com.junkfood.seal.util.FileUtil.getConfigFile
 import com.junkfood.seal.util.FileUtil.getCookiesFile
 import com.junkfood.seal.util.FileUtil.getExternalTempDir
+import com.junkfood.seal.util.FileUtil.getInternalTempDir
 import com.junkfood.seal.util.FileUtil.getSdcardTempDir
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.QUEUE_LIMIT
@@ -44,6 +45,7 @@ private class AndroidDownloadFiles(private val context: Context) : DownloadFiles
     override val cookies get() = context.getCookiesFile()
     override val archive get() = context.getArchiveFile()
     override val temp get() = getExternalTempDir()
+    override val privateTemp get() = context.getInternalTempDir()
 
     override fun config(id: String) = context.getConfigFile(id)
 
