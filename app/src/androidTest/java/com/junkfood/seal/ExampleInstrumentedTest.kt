@@ -8,20 +8,21 @@ import coil3.decode.DataSource
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.CommandSpec
 import com.junkfood.seal.download.DownloadEngine
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.download.request.DownloadFiles
-import com.junkfood.seal.download.request.executeMediaRequest
 import com.junkfood.seal.download.request.addOptionsForAudioDownloads
 import com.junkfood.seal.download.request.addOptionsForVideoDownloads
+import com.junkfood.seal.download.request.executeMediaRequest
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.QUEUE_LIMIT
+import com.junkfood.seal.util.createFromPreferences
 import com.tencent.mmkv.MMKV
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -71,7 +72,7 @@ class ExampleInstrumentedTest : KoinComponent {
         val queue = get<DownloaderV2>()
         val task = Task(
             url = "http://127.0.0.1:1/",
-            type = Task.TypeInfo.CustomCommand(CommandTemplate(-1, "retry-test", "--invalid-seal-option")),
+            type = Task.TypeInfo.CustomCommand(CommandSpec(-1, "retry-test", "--invalid-seal-option")),
             preferences = DownloadPreferences.createFromPreferences().copy(cookies = false),
         )
         suspend fun awaitFailure(): Task.DownloadState.Error = withTimeout(30000) {
@@ -102,7 +103,7 @@ class ExampleInstrumentedTest : KoinComponent {
         val waiting = Task("http://127.0.0.1:1/waiting", preferences = preferences)
         val pending = Task(
             "http://127.0.0.1:1/pending",
-            Task.TypeInfo.CustomCommand(CommandTemplate(-2, "limit-test", "--invalid-seal-option")),
+            Task.TypeInfo.CustomCommand(CommandSpec(-2, "limit-test", "--invalid-seal-option")),
             preferences,
         )
         val job = Job()

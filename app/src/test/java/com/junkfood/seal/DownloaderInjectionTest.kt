@@ -1,6 +1,6 @@
 package com.junkfood.seal
 
-import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.CommandSpec
 import com.junkfood.seal.download.DownloadEngine
 import com.junkfood.seal.download.DownloadProgress
 import com.junkfood.seal.download.DownloadRetry
@@ -38,7 +38,7 @@ class DownloaderInjectionTest {
         override suspend fun executeCommand(
             task: Task,
             taskId: String,
-            template: CommandTemplate,
+            template: CommandSpec,
             progressCallback: DownloadProgress,
         ): Result<String> {
             runs.send(taskId to progressCallback)
@@ -89,7 +89,7 @@ class DownloaderInjectionTest {
                 val task =
                     Task(
                         "https://example.org/test",
-                        Task.TypeInfo.CustomCommand(CommandTemplate(1, "sample", "--simulate")),
+                        Task.TypeInfo.CustomCommand(CommandSpec(1, "sample", "--simulate")),
                         DownloadPreferences.EMPTY,
                     )
                 queue.enqueue(task)

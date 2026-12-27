@@ -1,6 +1,7 @@
 package com.junkfood.seal
 
 import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.createFromPreferences
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import android.content.Intent
 import androidx.core.graphics.drawable.toDrawable

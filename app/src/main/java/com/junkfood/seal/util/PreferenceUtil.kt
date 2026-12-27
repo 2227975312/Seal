@@ -147,18 +147,9 @@ const val CONVERT_VTT = 4
 const val YT_DLP_STABLE = 0
 const val YT_DLP_NIGHTLY = 1
 
-const val OPUS = 1
-const val M4A = 2
-
-const val FORMAT_COMPATIBILITY = 1
-const val FORMAT_QUALITY = 2
-
 const val CONVERT_MP3 = 0
 const val CONVERT_M4A = 1
 
-const val HIGH = 1
-const val MEDIUM = 2
-const val LOW = 3
 const val ULTRA_LOW = 4
 
 const val RES_HIGHEST = 0

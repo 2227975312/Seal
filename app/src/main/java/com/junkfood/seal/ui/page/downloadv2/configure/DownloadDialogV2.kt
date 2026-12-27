@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
 import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.createFromPreferences
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.common.copyPlainText
 import androidx.compose.animation.AnimatedContent
@@ -92,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.download.classifyFailure
+import com.junkfood.seal.download.messageId
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
 import com.junkfood.seal.ui.common.motion.materialSharedAxisX
 import com.junkfood.seal.ui.component.ButtonChip

@@ -77,9 +77,6 @@ fun String.isNumberInRange(range: IntRange): Boolean = this.isNumberInRange(rang
 fun ClosedFloatingPointRange<Float>.toIntRange() =
     IntRange(start.roundToInt(), endInclusive.roundToInt())
 
-fun String?.toHttpsUrl(): String =
-    this?.run { if (matches(Regex("^(http:).*"))) replaceFirst("http", "https") else this } ?: ""
-
 fun matchUrlFromClipboard(string: String, isMatchingMultiLink: Boolean = false): String {
     findURLsFromString(string, !isMatchingMultiLink).joinToString(separator = "\n").run {
         if (isEmpty()) ToastUtil.makeToast(R.string.paste_fail_msg)
@@ -131,12 +128,6 @@ fun findURLsFromString(input: String, firstMatchOnly: Boolean = false): List<Str
     }
     return result
 }
-
-fun connectWithDelimiter(vararg strings: String?, delimiter: String): String =
-    strings
-        .toList()
-        .filter { !it.isNullOrBlank() }
-        .joinToString(separator = delimiter) { it.toString() }
 
 fun connectWithBlank(s1: String, s2: String): String {
     val blank = if (s1.isEmpty() || s2.isEmpty()) "" else " "

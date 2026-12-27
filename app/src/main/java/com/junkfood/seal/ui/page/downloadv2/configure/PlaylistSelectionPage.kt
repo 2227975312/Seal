@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.TaskFactory
+import com.junkfood.seal.download.TaskWithState
 import com.junkfood.seal.download.media.PlaylistResult
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.component.PlaylistItem
@@ -67,6 +68,7 @@ import com.junkfood.seal.util.AUDIO_CONVERT
 import com.junkfood.seal.util.AUDIO_FORMAT
 import com.junkfood.seal.util.AUDIO_QUALITY
 import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.createFromPreferences
 import com.junkfood.seal.util.DownloadType.Audio
 import com.junkfood.seal.util.DownloadType.Video
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
@@ -90,7 +92,7 @@ fun PlaylistSelectionPage(
     var showVideoPresetDialog by remember { mutableStateOf(false) }
     var showAudioPresetDialog by remember { mutableStateOf(false) }
 
-    var taskList by remember { mutableStateOf(emptyList<TaskFactory.TaskWithState>()) }
+    var taskList by remember { mutableStateOf(emptyList<TaskWithState>()) }
 
     val sheetState = rememberSealSheetState()
 
@@ -216,7 +218,7 @@ fun PlaylistSelectionPage(
 fun PlaylistSelectionPageImpl(
     result: PlaylistResult,
     onDismissRequest: () -> Unit = {},
-    onConfirmSelection: (List<TaskFactory.TaskWithState>) -> Unit,
+    onConfirmSelection: (List<TaskWithState>) -> Unit,
 ) {
     val view = LocalView.current
 

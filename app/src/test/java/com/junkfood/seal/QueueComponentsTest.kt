@@ -1,7 +1,8 @@
 package com.junkfood.seal
 
-import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.CommandSpec
 import com.junkfood.seal.download.DownloadRetry
+import com.junkfood.seal.download.EngineCanceled
 import com.junkfood.seal.download.QueueNotice
 import com.junkfood.seal.download.QueueNotifications
 import com.junkfood.seal.download.QueueScheduler
@@ -11,7 +12,6 @@ import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
 import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
-import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CoroutineStart
@@ -28,8 +28,19 @@ import org.junit.Test
 class QueueComponentsTest {
     private val media = Task("https://example.test/video", preferences = DownloadPreferences.EMPTY)
     private val command =
-        TaskFactory.createCommand(media.url, CommandTemplate(1, "test", "--version"), media.preferences)
+        Task(media.url, Task.TypeInfo.CustomCommand(CommandSpec(1, "test", "--version")), media.preferences)
     private val idle = Task.State(Idle, null, Task.ViewState())
+
+    @Test
+    fun nativeCancellationPreservesRestartStageWithoutRetry() = runBlocking {
+        val retry = DownloadRetry({ true }, { true }) { error("Unexpected retry") }
+        for (fetch in listOf(true, false)) {
+            val result = retry.run(idle, fetch, false, { error("Unexpected wait") }) {
+                throw EngineCanceled(Exception("connection reset"))
+            }
+            assertEquals(Canceled(if (fetch) FetchInfo else Download), result.downloadState)
+        }
+    }
 
     @Test
     fun publishedMapsAreReadOnlyAndIndependentOfLaterWrites() {

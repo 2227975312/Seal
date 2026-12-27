@@ -23,6 +23,10 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 ## 下载模块维护
 
+完成一次 Debug 构建后，在仓库根目录运行 `python -B tools/test_download_core.py`。脚本从 Gradle 缓存读取编译器、序列化插件和 JVM 依赖，直接编译当前源码，在临时目录运行 JUnit 4。它不调用 Android Gradle 插件，也不加载应用构建产物、Android SDK、Room 或 yt-dlp。新增核心文件或测试类时更新脚本的 `CORE` 和 `TESTS`，升级 Kotlin 时核对编译器的传递依赖版本。应用侧映射、请求和持久化仍需运行完整单测。
+
+核心接口见 `download/DownloadEngine.kt`。应用层 `YtdlpEngine.kt` 负责原生调用，把原生取消转为 `EngineCanceled`，协程取消仍向上传播。`QueueNotifications.kt` 只发出通知事件，`AndroidQueueNotifications.kt` 将失败类型映射到资源并调用系统通知。`TaskFactory` 将 Room 命令模板映射成 `CommandSpec`，保留快照中原有的 `id`、`name`、`template` 字段。
+
 主界面、分享入口和命令列表统一使用 Koin 注册的 `DownloaderV2` 单例。应用层在 `DownloadModule.kt` 装配依赖。配置页预览和队列执行共用 `DownloadEngine` 单例，生产实现为 `YtdlpEngine`。取消使用对应的任务标识和协程。队列、引擎和 yt-dlp 更新必须共用同一个 `engineGate`。
 
 修改存储位置时，通过 `DownloadFiles` 在构建请求时读取最新目录。服务绑定使用队列独有的所有者标识，启动和停止时必须使用同一对象。排查队列行为时，可参考 `DownloaderInjectionTest` 直接构造队列，替换引擎、通知、快照、重试、并发上限、服务回调和时钟。`download/` 下的四个组件可通过 `QueueComponentsTest` 分别验证。
@@ -44,7 +48,8 @@ python -B tools/check_apk.py release app/build/outputs/apk/release/app-release.a
 
 | 需要修改的行为 | 位置（相对 `app/src/main/java/com/junkfood/seal/`） |
 | --- | --- |
-| 偏好快照、键名和默认值 | `util/DownloadPreferences.kt`、`util/PreferenceUtil.kt` |
+| 偏好快照、平台读取、键名和默认值 | `util/DownloadPreferences.kt`、`util/DownloadPreferenceReader.kt`、`util/PreferenceUtil.kt` |
+| 排序常量和纯文本辅助函数 | `util/DownloadValues.kt` |
 | 音视频排序、封装推荐 | `download/format/FormatSelector.kt`、`download/format/ContainerPlan.kt` |
 | 信息解析请求、自定义命令、字幕和音视频参数 | `download/request/YtdlpOptions.kt` |
 | 下载目录、归档检查、播放列表条目与输出模板 | `download/request/MediaRequest.kt` |
@@ -65,5 +70,13 @@ FFmpeg 0.18.1 的 libffmpeg.zip.so 内含五个 4 KB 对齐的 WebP 库，详见
 该步骤需要网络。断网构建前可预先将已校验的源码包放到 app/build/webp/libwebp.tar.gz，保留 Gradle 依赖缓存并避免 clean。上游修复后，可恢复直接依赖 FFmpeg，移除 prepareFfmpeg 和重建脚本，重新运行两种 APK 检查及 16 KB 设备测试。
 
 ## 更新与回退
+
+从 2.0.0 起，Release 使用 `Version.Stable`，版本名固定为 `A.B.C`。按本次改动中影响最大的一项选择递增位，提升高位时将低位置零。每次构建前检查版本名变化且版本码递增。Debug 共用基础版本，由 Gradle 追加 `-debug`。
+
+| 改动范围 | 递增位 | 从 2.0.0 起的示例 |
+| --- | --- | --- |
+| 重大不兼容变更，例如旧数据无法直接沿用 | A 主版本 | 3.0.0 |
+| 保持兼容的新功能或较大改进 | B 次版本 | 2.1.0 |
+| 缺陷修复、小幅优化和维护性调整 | C 修订版本 | 2.0.1 |
 
 版本号由 buildSrc/src/main/kotlin/Version.kt 生成。安装前对比已装应用的包名、证书和版本号，备份设置、自定义命令、历史记录和文件。若签名冲突，保留原安装，避免卸载导致数据丢失。自用版不检测上游 Seal APK 更新，yt-dlp 更新入口保留。只有使用局域网代理或媒体服务器时才需要在网络设置中授权局域网访问。

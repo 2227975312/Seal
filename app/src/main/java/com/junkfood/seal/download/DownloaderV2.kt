@@ -36,7 +36,7 @@ interface DownloaderV2 {
 
     fun enqueue(task: Task, state: Task.State)
 
-    fun enqueue(taskWithState: TaskFactory.TaskWithState) {
+    fun enqueue(taskWithState: TaskWithState) {
         val (task, state) = taskWithState
         enqueue(task, state)
     }

@@ -1,18 +1,16 @@
 package com.junkfood.seal.download
 
-import com.junkfood.seal.R
-
-internal enum class DownloadFailure(val messageId: Int) {
-    STORAGE(R.string.failure_storage),
-    PERMISSION(R.string.failure_permission),
-    LOGIN(R.string.failure_login),
-    FORMAT(R.string.failure_format),
-    RATE_LIMIT(R.string.failure_rate_limit),
-    ACCESS(R.string.failure_access),
-    UNAVAILABLE(R.string.failure_unavailable),
-    NETWORK(R.string.failure_network),
-    PROCESSING(R.string.failure_processing),
-    UNKNOWN(R.string.failure_unknown),
+internal enum class DownloadFailure {
+    STORAGE,
+    PERMISSION,
+    LOGIN,
+    FORMAT,
+    RATE_LIMIT,
+    ACCESS,
+    UNAVAILABLE,
+    NETWORK,
+    PROCESSING,
+    UNKNOWN,
 }
 
 // Earlier warnings may describe a recovered request. Only classify the final error.

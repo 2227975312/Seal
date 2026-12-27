@@ -1,4 +1,34 @@
-# 回归验收 · 2.0.0-alpha.7
+# 回归验收 · 2.0.1
+
+## 2026-12-27 正式版构建与安装
+
+2.0.0 首次构建在 Debug 增量打包阶段失败，未安装。隔离旧打包缓存与输出、限制并行任务后，递增至 2.0.1。Release、Debug 构建成功，63 项 JVM 单测通过。Release lint 为 0 个错误、61 个警告和 1 个提示。两种 APK 均通过 `tools/check_apk.py`、签名和 16 KB 对齐检查。
+
+PHZ110 上已卸载独立测试包。核对正式版签名一致后，按机主要求跳过备份，从 200000170 覆盖升级至 200010400，系统回读版本名为 2.0.1。Debug 保持 200000190。此次仅核对正式版安装状态，未实测正式版下载。
+
+## 2026-12-27 ARM64 真机补测
+
+PHZ110，Android 17，arm64-v8a，4 KB 内存页。按机主要求跳过备份，核对签名后仅覆盖安装 Debug，从 200000170 升至 200000190。正式版仍为 200000170。
+
+从 `ExampleInstrumentedTest` 选取 8 项，跳过会操作真实队列的 `retryFailedCustomCommand` 和 `changeLimitAndCancelBackoff`。首轮执行中断，第二轮 7 项通过，`embeddedCoverSurvivesTemporaryFileConflict` 在第二次请求的 `YoutubeDL.execute` 超过 90 秒。启动仪器测试后将 Debug 主界面切至前台，连续两轮 8 项全部通过（7.839 秒、7.881 秒）。覆盖包名和 SDK、原生工具权限与执行、隔离偏好、封面缓存、字幕参数、本地下载合并和封面冲突重试。
+
+未确认非前台运行超时的原因，未更改系统后台策略。真机未执行强停恢复、队列并发或真实站点下载。
+
+## 2026-12-27 下载核心解耦
+
+Windows、Temurin 21、Gradle 9.9.4。以 `35dfa52e` 提升版本至 alpha.8 建立基线，改造后为 alpha.9。两次均运行 `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`，Debug 应用和测试包构建成功。基线 61 项，改造后 63 项全部通过。新增用例固定 alpha.8 的普通、音频、MKV 任务 ID，检查引擎取消在解析和下载阶段均不触发重试。命令用例同时核对旧模板 JSON 和任务 ID。保留原始 alpha.6 样本，沿用旧快照读写、备份、排序和请求测试。
+
+按[构建说明](BUILDING.md#下载模块维护)执行 `python -B tools/test_download_core.py`，直接编译 15 个生产源文件和 6 个测试类，28 项通过，已包含在上述 63 项中。验证复用本机 Gradle 缓存，未验证全新空缓存。
+
+全新 Android 17 x86_64 模拟器，页大小 16384。仅使用本地 HTTP 和临时数据。在 alpha.8 写入隔离标记，执行 `interruptTransfer`，确认部分文件与运行快照写入后强停。备份应用文件、偏好和数据库，核对调试包名、版本及基线、目标、测试 APK 的签名后，从 200000180 覆盖升级至 200000190。
+
+- `recoverTransfer` 读回原命令任务 ID 与下载阶段，Range 起点等于部分文件长度，最终字节一致。`cancelRunning`、`transientServerFailure`、`batch` 验证取消后重启、旧回调隔离、等待重试时取消、并发上限 2、五条命令的去重和日志归属。
+- `realMedia` 验证真实音视频流、音频提取、格式失败后保留视频信息并改用 MKV 重试，历史记录唯一。`repositories`、`corruptBackup` 和 `ExampleInstrumentedTest` 全部 10 项通过。
+- `cancelFromShade` 从系统通知栏展开命令并点击取消，核对队列与持久化状态、拒绝重复取消。主页显示下载队列，向分享入口发送本地链接后打开下载前设置，切换播放列表时预设提示随之变化。
+
+未实测完整播放列表下载、隐私模式历史、单视频分片并发、Release 或 ARM64 真机。未重跑 alpha.6 设备升级，后续执行 `verifyUpgrade` 时可传入 `-e expectedVersionCode 200000190`，按实际目标版本替换。
+
+本轮保留现有 Gradle 模块。当前只有应用使用下载核心，脚本已能独立编译验证。若源码清单或编译器依赖频繁失配、平台依赖反复回流，或需要在没有 Android 构建缓存的环境下测试，再评估独立 Kotlin/JVM 模块。
 
 ## 2026-12-25 临时封面写入冲突
 

@@ -55,5 +55,6 @@ private const val ALPHA = VARIANT * 1
 private const val BETA = VARIANT * 2
 private const val RELEASE_CANDIDATE = VARIANT * 3
 
-val currentVersion: Version =
-    Version.Alpha(versionMajor = 2, versionMinor = 0, versionPatch = 0, versionBuild = 7)
+// Release uses A.B.C. Debug adds its suffix in app/build.gradle.kts.
+val currentVersion: Version.Stable =
+    Version.Stable(versionMajor = 2, versionMinor = 0, versionPatch = 1)

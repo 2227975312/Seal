@@ -1,7 +1,7 @@
 package com.junkfood.seal
 
-import com.junkfood.seal.ui.page.downloadv2.Filter
 import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.download.CommandSpec
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
 import com.junkfood.seal.download.Task.RestartableAction.*
@@ -11,6 +11,7 @@ import com.junkfood.seal.download.UpdateInterval
 import com.junkfood.seal.download.ownedBy
 import com.junkfood.seal.download.request.containsArchiveEntry
 import com.junkfood.seal.download.restartState
+import com.junkfood.seal.ui.page.downloadv2.Filter
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CoroutineStart
@@ -29,7 +30,11 @@ class DownloadQueueTest {
         val urls = "https://example.test/a?x=1#q\nhttps://example.test/b"
         val template = CommandTemplate(1, "测试 / %", "--version")
         val task = TaskFactory.createCommand(urls, template, DownloadPreferences.EMPTY)
-        assertEquals(Task(urls, TypeInfo.CustomCommand(template), DownloadPreferences.EMPTY), task)
+        assertEquals("${urls}_1_测试 / %_778147723", task.id)
+        assertEquals(TypeInfo.CustomCommand(CommandSpec(1, "测试 / %", "--version")), task.type)
+        val encoded = Json.encodeToString(task)
+        assertEquals(task, Json.decodeFromString<Task>(encoded))
+        assertEquals(Json.encodeToString(template), Json.encodeToString((task.type as TypeInfo.CustomCommand).template))
         val state = Task.State(Idle, null, Task.ViewState(url = urls), commandLog = "private-output")
         val backup = Json.encodeToString(state)
         assertFalse(backup.contains("private-output"))
@@ -72,7 +77,7 @@ class DownloadQueueTest {
     }
 
     @Test fun retryCommandAlwaysStartsFromIdle() {
-        val command = TypeInfo.CustomCommand(CommandTemplate(1, "test", "--version"))
+        val command = TypeInfo.CustomCommand(CommandSpec(1, "test", "--version"))
         assertSame(Idle, restartState(Download, command, false))
         assertSame(Idle, restartState(Download, command, true))
     }

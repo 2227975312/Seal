@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.downloadv2
 
 import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.createFromPreferences
 import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.common.copyPlainText
 import android.content.Intent

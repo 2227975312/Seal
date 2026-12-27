@@ -9,6 +9,7 @@ import com.junkfood.seal.download.media.PlaylistResult
 import com.junkfood.seal.download.media.VideoClip
 import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.util.DownloadPreferences
+import com.junkfood.seal.util.createFromPreferences
 import kotlin.math.roundToInt
 
 object TaskFactory {
@@ -16,7 +17,7 @@ object TaskFactory {
         url: String,
         template: CommandTemplate,
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
-    ) = Task(url, Task.TypeInfo.CustomCommand(template), preferences)
+    ) = Task(url, Task.TypeInfo.CustomCommand(template.toCommandSpec()), preferences)
 
     /**
      * @return A [TaskWithState] with extra configurations made by user in the custom format
@@ -122,6 +123,6 @@ object TaskFactory {
 
         return taskList
     }
-
-    data class TaskWithState(val task: Task, val state: Task.State)
 }
+
+internal fun CommandTemplate.toCommandSpec() = CommandSpec(id, name, template)

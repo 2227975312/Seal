@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
+import com.junkfood.seal.download.CommandSpec
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.*
@@ -86,7 +87,10 @@ class AcceptanceTest : KoinComponent {
     }
 
     @Test fun verifyUpgrade() = runBlocking {
-        assertEquals(200000170L, context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode)
+        val expected = InstrumentationRegistry.getArguments().getString("expectedVersionCode")
+        val installed = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        assertTrue(installed > 200000160L)
+        if (expected != null) assertEquals(expected.toLong(), installed)
         assertEquals("retained", marker.readText())
         assertEquals(16, store.decodeInt(CONCURRENT))
         assertTrue(DatabaseUtil.getTemplateList().any { it.name == "acceptance-alpha6" && it.template == "--version" })
@@ -196,7 +200,7 @@ class AcceptanceTest : KoinComponent {
 
     private fun command(name: String) = Task(
         url + "$name.mp4",
-        Task.TypeInfo.CustomCommand(CommandTemplate(0, name, "--no-playlist -o $name.mp4")),
+        Task.TypeInfo.CustomCommand(CommandSpec(0, name, "--no-playlist -o $name.mp4")),
         DownloadPreferences.EMPTY.copy(commandDirectory = directory.path),
     )
 

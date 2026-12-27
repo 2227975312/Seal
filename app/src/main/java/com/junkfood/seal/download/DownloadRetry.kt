@@ -4,7 +4,6 @@ import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.RestartableAction.Download
 import com.junkfood.seal.download.Task.RestartableAction.FetchInfo
-import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -27,7 +26,7 @@ internal class DownloadRetry(
                 return attempt()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: YoutubeDL.CanceledException) {
+            } catch (e: EngineCanceled) {
                 return state.copy(downloadState = Canceled(action))
             } catch (e: Exception) {
                 val wait = if (!command && enabled()) retryDelayMillis(e.message, retries) else null

@@ -1,6 +1,5 @@
 package com.junkfood.seal.download.format
 
-import androidx.annotation.CheckResult
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.FORMAT_COMPATIBILITY
 import com.junkfood.seal.util.FORMAT_QUALITY
@@ -11,7 +10,6 @@ import com.junkfood.seal.util.MEDIUM
 import com.junkfood.seal.util.OPUS
 import com.junkfood.seal.util.connectWithDelimiter
 
-@CheckResult
 internal fun DownloadPreferences.toAudioFormatSorter(): String =
     this.run {
         if (!useCustomAudioPreset) return@run ""
@@ -31,7 +29,6 @@ internal fun DownloadPreferences.toAudioFormatSorter(): String =
         return@run connectWithDelimiter(format, quality, delimiter = ",")
     }
 
-@CheckResult
 private fun DownloadPreferences.toVideoFormatSorter(): String =
     this.run {
         val format =
@@ -66,7 +63,6 @@ private fun DownloadPreferences.toVideoFormatSorter(): String =
         return@run sorter
     }
 
-@CheckResult
 fun DownloadPreferences.toFormatSorter(): String =
     connectWithDelimiter(
         this.toVideoFormatSorter(),

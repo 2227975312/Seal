@@ -1,6 +1,5 @@
 package com.junkfood.seal.download
 
-import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.Task.TypeInfo
 import com.junkfood.seal.download.Task.ViewState
 import com.junkfood.seal.download.media.Format
@@ -11,6 +10,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+
+@Serializable
+data class CommandSpec(val id: Int, val name: String, val template: String)
+
+data class TaskWithState(val task: Task, val state: Task.State)
 
 private val TypeInfo.id: String
     get() =
@@ -64,7 +68,7 @@ data class Task(
 
         @Serializable data class Playlist(val index: Int = 0) : TypeInfo
 
-        @Serializable data class CustomCommand(val template: CommandTemplate) : TypeInfo
+        @Serializable data class CustomCommand(val template: CommandSpec) : TypeInfo
 
         @Serializable data object URL : TypeInfo
     }

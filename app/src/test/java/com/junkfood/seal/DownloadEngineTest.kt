@@ -31,6 +31,15 @@ class DownloadEngineTest {
         assertEquals("proto,vcodec:h264,ext,res:1080", prefs.copy(videoFormat = FORMAT_COMPATIBILITY).toFormatSorter())
     }
 
+    @Test
+    fun taskIdsMatchAlpha8() {
+        val original = DownloadPreferences.EMPTY
+        fun id(options: DownloadPreferences) = Task("sample", preferences = options).id
+        assertEquals("sample__778147723", id(original))
+        assertEquals("sample__-1726028539", id(original.copy(extractAudio = true)))
+        assertEquals("sample__479007234", id(original.copy(outputContainer = "mkv")))
+    }
+
     @Test fun preserveQueueSerialization() {
         val json = Json { allowStructuredMapKeys = true }
         val task = Task("https://example.org/watch", preferences = DownloadPreferences.EMPTY)
