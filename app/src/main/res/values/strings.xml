@@ -152,6 +152,17 @@
     <string name="downloading_indicator_text">下载进行中，轻按取消…</string>
     <string name="task_canceled">下载任务被取消</string>
     <string name="info_copied">信息已复制到剪贴板</string>
+    <string name="date_unknown">日期未知</string>
+    <string name="personalization">个性化</string>
+    <string name="manage_cookie_profiles">网页登录、导入与管理 Cookie</string>
+    <string name="eta_value">剩余 %1$s</string>
+    <string name="audio_mode">仅音频</string>
+    <string name="advanced_options">高级选项</string>
+    <string name="save_path">保存位置：%1$s</string>
+    <string name="history_tab">记录</string>
+    <string name="filter_active">进行中</string>
+    <string name="filter_failed">失败</string>
+    <string name="new_download">新建</string>
     <string name="status_enqueued">等待开始</string>
     <string name="status_completed">已完成</string>
     <string name="status_downloading">下载中</string>
@@ -409,8 +420,8 @@
     </plurals>
     <string name="custom_format_selection_desc">选择格式和字幕并进一步定制</string>
     <string name="task_added">已添加任务到队列</string>
-    <string name="you_ll_find_your_downloads_here">下载任务会显示在这里，已下载文件请查看“已完成”</string>
-    <string name="download_hint">轻按下载按钮或分享视频链接到本应用来启动下载</string>
+    <string name="you_ll_find_your_downloads_here">已下载的文件可在“记录”中查看</string>
+    <string name="download_hint">点击“新建”或分享视频链接到本应用开始下载</string>
     <string name="status_downloaded">已下载</string>
     <string name="all">全部</string>
     <string name="select_multiple_link">从 %1$d 个链接中选择</string>

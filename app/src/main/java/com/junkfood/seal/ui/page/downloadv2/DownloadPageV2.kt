@@ -1,9 +1,5 @@
 package com.junkfood.seal.ui.page.downloadv2
 
-import com.junkfood.seal.util.DownloadPreferences
-import com.junkfood.seal.util.createFromPreferences
-import com.junkfood.seal.ui.component.rememberSealSheetState
-import com.junkfood.seal.ui.common.copyPlainText
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.AnimationState
@@ -19,8 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,13 +32,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,20 +64,17 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
@@ -101,10 +91,12 @@ import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.LocalWindowWidthState
+import com.junkfood.seal.ui.common.copyPlainText
 import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SelectionGroupDefaults
 import com.junkfood.seal.ui.component.SelectionGroupItem
 import com.junkfood.seal.ui.component.SelectionGroupRow
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.page.downloadv2.configure.Config
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
@@ -115,7 +107,9 @@ import com.junkfood.seal.ui.page.downloadv2.configure.PreferencesMock
 import com.junkfood.seal.ui.svg.DynamicColorImageVectors
 import com.junkfood.seal.ui.svg.drawablevectors.download
 import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.FileUtil
+import com.junkfood.seal.util.createFromPreferences
 import com.junkfood.seal.util.getErrorReport
 import com.junkfood.seal.util.makeToast
 import kotlinx.coroutines.delay
@@ -127,25 +121,25 @@ private const val TAG = "DownloadPageV2"
 enum class Filter {
     All,
     Downloading,
-    Canceled,
-    Finished;
+    Failed,
+    Canceled;
 
     @Composable
     @ReadOnlyComposable
     fun label(): String =
         when (this) {
             All -> stringResource(R.string.all)
-            Downloading -> stringResource(R.string.status_downloading)
+            Downloading -> stringResource(R.string.filter_active)
             Canceled -> stringResource(R.string.status_canceled)
-            Finished -> stringResource(R.string.status_completed)
+            Failed -> stringResource(R.string.filter_failed)
         }
 
     fun matches(state: Task.DownloadState): Boolean =
         when (this) {
             All -> state !is Completed
             Downloading -> state is FetchingInfo || state == Idle || state == ReadyWithInfo || state is Running
-            Canceled -> state is Error || state is Task.DownloadState.Canceled
-            Finished -> false // Opens Room history instead of filtering the queue.
+            Failed -> state is Error
+            Canceled -> state is Task.DownloadState.Canceled
         }
 }
 
@@ -175,8 +169,7 @@ sealed interface UiAction {
 @Composable
 fun DownloadPageV2(
     modifier: Modifier = Modifier,
-    onMenuOpen: (() -> Unit) = {},
-    onHistory: () -> Unit = {},
+    onCommands: (() -> Unit) = {},
     dialogViewModel: DownloadDialogViewModel,
     downloader: DownloaderV2 = koinInject(),
 ) {
@@ -189,13 +182,12 @@ fun DownloadPageV2(
 
     DownloadPageImplV2(
         modifier = modifier,
-        onHistory = onHistory,
         taskDownloadStateMap = downloader.taskStates.collectAsStateWithLifecycle().value,
         downloadCallback = {
             view.slightHapticFeedback()
             dialogViewModel.postAction(Action.ShowSheet())
         },
-        onMenuOpen = onMenuOpen,
+        onCommands = onCommands,
     ) { task, action ->
         view.slightHapticFeedback()
         when (action) {
@@ -244,6 +236,7 @@ fun DownloadPageV2(
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
+            preferences = DownloadPreferences.createFromPreferences()
             showDialog = true
         } else {
             launch { sheetState.hide() }.invokeOnCompletion { showDialog = false }
@@ -279,18 +272,6 @@ fun DownloadPageV2(
     }
 }
 
-@Composable
-private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
-    val layoutDirection = LocalLayoutDirection.current
-    return PaddingValues(
-        top = calculateTopPadding() + other.calculateTopPadding(),
-        bottom = calculateBottomPadding() + other.calculateBottomPadding(),
-        start =
-            calculateStartPadding(layoutDirection) + other.calculateStartPadding(layoutDirection),
-        end = calculateEndPadding(layoutDirection) + other.calculateEndPadding(layoutDirection),
-    )
-}
-
 private const val HeaderSpacingDp = 28
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -299,17 +280,15 @@ fun DownloadPageImplV2(
     modifier: Modifier = Modifier,
     taskDownloadStateMap: Map<Task, Task.State>,
     downloadCallback: () -> Unit = {},
-    onMenuOpen: (() -> Unit) = {},
-    onHistory: () -> Unit = {},
+    onCommands: (() -> Unit) = {},
     onActionPost: (Task, UiAction) -> Unit,
 ) {
-    var activeFilter by remember { mutableStateOf(Filter.All) }
+    var activeFilter by rememberSaveable { mutableStateOf(Filter.All) }
     val filteredMap =
         remember(activeFilter, taskDownloadStateMap) {
             taskDownloadStateMap.filterValues { activeFilter.matches(it.downloadState) }
         }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     val sheetState = rememberSealSheetState(allowPartial = true)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
@@ -329,12 +308,19 @@ fun DownloadPageImplV2(
         if (selectedState == null) selectedTask = null
     }
 
+    val lazyListState = rememberLazyGridState()
     Scaffold(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
-        floatingActionButton = { FABs(modifier = Modifier, downloadCallback = downloadCallback) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                expanded = !lazyListState.canScrollBackward || lazyListState.lastScrolledBackward,
+                onClick = downloadCallback,
+                icon = { Icon(Icons.Outlined.Add, stringResource(R.string.new_download)) },
+                text = { Text(stringResource(R.string.new_download)) },
+            )
+        },
     ) { windowInsetsPadding ->
-        val lazyListState = rememberLazyGridState()
         val windowWidthSizeClass = LocalWindowWidthState.current
         val spacerHeight =
             with(LocalDensity.current) {
@@ -364,7 +350,7 @@ fun DownloadPageImplV2(
             CompositionLocalProvider(LocalOverscrollFactory provides null) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(Modifier.height(with(LocalDensity.current) { headerOffset.toDp() }))
-                    Header(onMenuOpen = onMenuOpen, modifier = Modifier.padding(horizontal = 16.dp))
+                    Header(onCommands = onCommands, modifier = Modifier.padding(horizontal = 16.dp))
                     SelectionGroupRow(
                         modifier =
                             Modifier.horizontalScroll(rememberScrollState())
@@ -381,9 +367,7 @@ fun DownloadPageImplV2(
                                     ),
                                 selected = activeFilter == filter,
                                 onClick = {
-                                    if (filter == Filter.Finished) {
-                                        onHistory()
-                                    } else if (activeFilter == filter) {
+                                    if (activeFilter == filter) {
                                         scope.launch { lazyListState.animateScrollToItem(0) }
                                         scope.launch {
                                             val initialValue = headerOffset
@@ -409,19 +393,18 @@ fun DownloadPageImplV2(
                 }
 
                 LazyVerticalGrid(
-                    modifier = Modifier,
+                    modifier =
+                        Modifier.padding(bottom = windowInsetsPadding.calculateBottomPadding() + 88.dp),
                     state = lazyListState,
                     columns = GridCells.Adaptive(240.dp),
-                    contentPadding =
-                        windowInsetsPadding +
-                            PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     if (filteredMap.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             val videoCount =
                                 filteredMap.count {
-                                    !it.value.viewState.videoFormats.isNullOrEmpty()
+                                    !it.key.preferences.extractAudio
                                 }
                             SubHeader(
                                 modifier = Modifier,
@@ -429,7 +412,6 @@ fun DownloadPageImplV2(
                                 audioCount = filteredMap.size - videoCount,
                                 isGridView = isGridView,
                                 onToggleView = { isGridView = !isGridView },
-                                onShowMenu = { context.makeToast("Not implemented yet!") },
                             )
                         }
                     }
@@ -477,6 +459,9 @@ fun DownloadPageImplV2(
                                         modifier = Modifier.padding(top = 3.dp),
                                         downloadState = state.downloadState,
                                     )
+                                    ActionButton(downloadState = state.downloadState) {
+                                        onActionPost(task, it)
+                                    }
                                 },
                                 onButtonClick = { showActionSheet(task) },
                             )
@@ -518,78 +503,16 @@ fun DownloadPageImplV2(
 }
 
 @Composable
-fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
-    val windowWidthSizeClass = LocalWindowWidthState.current
-    when (windowWidthSizeClass) {
-        WindowWidthSizeClass.Expanded -> {
-            HeaderExpanded(modifier = modifier)
-        }
-        else -> {
-            HeaderCompact(modifier = modifier, onMenuOpen = onMenuOpen)
-        }
-    }
-}
-
-@Composable
-private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit) {
-
+private fun Header(modifier: Modifier = Modifier, onCommands: () -> Unit) {
     Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onMenuOpen, modifier = Modifier) {
-            Icon(
-                imageVector = Icons.Outlined.Menu,
-                contentDescription = stringResource(R.string.show_navigation_drawer),
-                modifier = Modifier,
-            )
-        }
-        Spacer(modifier = Modifier.width(4.dp))
         Text(
             stringResource(R.string.download_queue),
-            style =
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.headlineSmall,
         )
-    }
-}
-
-@Composable
-private fun HeaderExpanded(modifier: Modifier = Modifier) {
-    Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            stringResource(R.string.download_queue),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
-        )
-    }
-    Spacer(Modifier.height(4.dp))
-}
-
-@Composable
-fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
-    val expanded = LocalWindowWidthState.current != WindowWidthSizeClass.Compact
-    Column(modifier = modifier.padding(6.dp), horizontalAlignment = Alignment.End) {
-        FloatingActionButton(
-            onClick = downloadCallback,
-            content = {
-                if (expanded) {
-                    Row(
-                        modifier = Modifier.widthIn(min = 80.dp).padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Outlined.FileDownload, contentDescription = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.download))
-                    }
-                } else {
-                    Icon(
-                        Icons.Outlined.FileDownload,
-                        contentDescription = stringResource(R.string.download),
-                    )
-                }
-            },
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
+        IconButton(onClick = onCommands) {
+            Icon(Icons.Outlined.Terminal, stringResource(R.string.custom_command))
+        }
     }
 }
 
@@ -651,7 +574,6 @@ fun SubHeader(
     audioCount: Int = 0,
     isGridView: Boolean = true,
     onToggleView: () -> Unit,
-    onShowMenu: () -> Unit,
 ) {
     val text = buildString {
         if (videoCount > 0) {
@@ -687,20 +609,6 @@ fun SubHeader(
             Icon(
                 imageVector =
                     if (isGridView) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-
-        Spacer(Modifier.width(4.dp))
-
-        FilledIconButton(
-            onClick = onShowMenu,
-            modifier = Modifier.clearAndSetSemantics {}.size(32.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
@@ -747,7 +655,7 @@ internal class DownloadPageV2Test {
                 DownloadPageImplV2(
                     taskDownloadStateMap = tasks,
                     onActionPost = { task, state -> },
-                    onMenuOpen = {},
+                    onCommands = {},
                 )
             }
         }

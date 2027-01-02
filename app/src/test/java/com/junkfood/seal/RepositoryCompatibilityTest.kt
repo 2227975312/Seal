@@ -95,6 +95,7 @@ class RepositoryCompatibilityTest {
             "videoUrl":"local","thumbnailUrl":"","videoPath":"sample.mp4","extra":1}]}"""
         val row = raw.decodeToBackup().getOrThrow().downloadHistory!!.single()
         assertEquals("Unknown", row.extractor)
+        assertEquals(0L, row.downloadedAtMillis)
         assertEquals("sample.mp4", row.videoPath)
     }
 }

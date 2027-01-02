@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
 
         context = this.baseContext
+        if (savedInstanceState == null) handleShare(intent)
         setContent {
             KoinContext {
                 val windowSizeClass = calculateWindowSizeClass(this)
@@ -44,39 +45,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val url = intent.getSharedURL()
-        if (url != null) {
+        handleShare(intent)
+    }
+
+    private fun handleShare(intent: Intent) {
+        intent.sharedDownloadUrl()?.let { url ->
             dialogViewModel.postAction(DownloadDialogViewModel.Action.ShowSheet(listOf(url)))
         }
     }
-
-    private fun Intent.getSharedURL(): String? {
-        val intent = this
-
-        return when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                intent.dataString
-            }
-
-            Intent.ACTION_SEND -> {
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedContent ->
-                    intent.removeExtra(Intent.EXTRA_TEXT)
-                    matchUrlFromSharedText(sharedContent).also { matchedUrl ->
-                        if (sharedUrlCached != matchedUrl) {
-                            sharedUrlCached = matchedUrl
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                null
-            }
-        }
-    }
-
-    companion object {
-        private const val TAG = "MainActivity"
-        private var sharedUrlCached = ""
-    }
 }
+
+internal fun Intent.sharedDownloadUrl(): String? =
+    when (action) {
+        Intent.ACTION_VIEW -> dataString
+        Intent.ACTION_SEND -> getStringExtra(Intent.EXTRA_TEXT)?.let(::matchUrlFromSharedText)
+        else -> null
+    }?.takeIf { it.isNotBlank() }

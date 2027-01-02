@@ -30,9 +30,15 @@ class DownloadDialogViewModel internal constructor(
     sealed interface SelectionState {
         data object Idle : SelectionState
 
-        data class PlaylistSelection(val result: PlaylistResult) : SelectionState
+        data class PlaylistSelection(
+            val result: PlaylistResult,
+            val preferences: DownloadPreferences,
+        ) : SelectionState
 
-        data class FormatSelection(val info: VideoInfo) : SelectionState
+        data class FormatSelection(
+            val info: VideoInfo,
+            val preferences: DownloadPreferences,
+        ) : SelectionState
     }
 
     sealed interface SheetState {
@@ -134,13 +140,13 @@ class DownloadDialogViewModel internal constructor(
                             when (info) {
                                 is PlaylistResult -> {
                                     mSelectionStateFlow.update {
-                                        SelectionState.PlaylistSelection(result = info)
+                                        SelectionState.PlaylistSelection(info, preferences)
                                     }
                                 }
 
                                 is VideoInfo -> {
                                     mSelectionStateFlow.update {
-                                        SelectionState.FormatSelection(info = info)
+                                        SelectionState.FormatSelection(info, preferences)
                                     }
                                 }
                             }
@@ -167,7 +173,7 @@ class DownloadDialogViewModel internal constructor(
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
                             mSelectionStateFlow.update {
-                                SelectionState.FormatSelection(info = info)
+                                SelectionState.FormatSelection(info, preferences)
                             }
                             hideDialog()
                         }
@@ -196,6 +202,7 @@ class DownloadDialogViewModel internal constructor(
         preferences: DownloadPreferences,
     ) {
         downloader.enqueue(TaskFactory.createCommand(url, template, preferences))
+        hideDialog()
     }
 
     private fun hideDialog() {
@@ -210,6 +217,8 @@ class DownloadDialogViewModel internal constructor(
     }
 
     private fun showDialog(action: Action.ShowSheet) {
+        cancel()
+        resetSelectionState()
         val urlList = action.urlList
         if (!urlList.isNullOrEmpty()) {
             mSheetStateFlow.update { SheetState.Configure(urlList) }

@@ -9,15 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +35,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -58,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.DownloadState.Canceled
@@ -69,6 +66,8 @@ import com.junkfood.seal.download.Task.DownloadState.Idle
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction
+import com.junkfood.seal.download.classifyFailure
+import com.junkfood.seal.download.messageId
 import com.junkfood.seal.ui.common.AsyncImageImpl
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
@@ -143,7 +142,7 @@ fun VideoListItem(
     stateIndicator: @Composable (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
-    Row(modifier = modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(modifier = Modifier) {
             ListItemImage(modifier = Modifier, thumbnailModel = thumbnailModel)
             VideoInfoLabel(
@@ -152,27 +151,18 @@ fun VideoListItem(
                 fileSizeApprox = fileSizeApprox,
             )
         }
-        Box {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                TitleText(
-                    modifier = Modifier,
-                    title = title,
-                    uploader = uploader,
-                    contentPadding = PaddingValues(),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                stateIndicator?.invoke()
-            }
-            IconButton(
-                onButtonClick,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.show_more_actions),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            TitleText(
+                modifier = Modifier,
+                title = title,
+                uploader = uploader,
+                contentPadding = PaddingValues(),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            stateIndicator?.invoke()
+        }
+        IconButton(onButtonClick) {
+            Icon(Icons.Outlined.MoreVert, stringResource(R.string.show_more_actions))
         }
     }
 }
@@ -243,24 +233,26 @@ fun VideoCardV2(
         Column {
             Box(Modifier.fillMaxWidth()) {
                 CardImage(modifier = Modifier, thumbnailModel = thumbnailModel)
-                Box(Modifier.align(Alignment.TopStart)) { stateIndicator?.invoke(this) }
                 Box(Modifier.align(Alignment.Center)) { actionButton?.invoke(this) }
+                IconButton(
+                    onClick = onButtonClick,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = stringResource(R.string.show_more_actions),
+                        tint = Color.White,
+                        modifier = Modifier.background(LabelContainerColor, CircleShape).padding(4.dp),
+                    )
+                }
                 VideoInfoLabel(
                     modifier = Modifier.align(Alignment.BottomEnd),
                     duration = duration,
                     fileSizeApprox = fileSizeApprox,
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                TitleText(modifier = Modifier.weight(1f), title = title, uploader = uploader)
-                IconButton(onButtonClick, modifier = Modifier.align(Alignment.CenterVertically)) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.show_more_actions),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            Box(Modifier.fillMaxWidth()) { stateIndicator?.invoke(this) }
+            TitleText(modifier = Modifier.fillMaxWidth(), title = title, uploader = uploader)
         }
     }
 }
@@ -285,13 +277,13 @@ fun VideoCardV2Preview() {
 
 @Composable
 private fun CardImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null) {
-    if (thumbnailModel != null) {
+    if (thumbnailModel != null && thumbnailModel != "") {
         AsyncImageImpl(
             modifier =
                 modifier
                     .padding()
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                    .aspectRatio(16f / 9f),
             model = thumbnailModel,
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -302,7 +294,7 @@ private fun CardImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null
                 modifier
                     .padding()
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                    .aspectRatio(16f / 9f),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {}
     }
@@ -310,12 +302,12 @@ private fun CardImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null
 
 @Composable
 private fun ListItemImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null) {
-    if (thumbnailModel != null) {
+    if (thumbnailModel != null && thumbnailModel != "") {
         AsyncImageImpl(
             model = thumbnailModel,
             modifier =
-                Modifier.width(160.dp)
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                modifier.width(112.dp)
+                    .aspectRatio(16f / 9f)
                     .clip(MaterialTheme.shapes.extraSmall),
             contentScale = ContentScale.Crop,
             contentDescription = null,
@@ -324,8 +316,8 @@ private fun ListItemImage(modifier: Modifier = Modifier, thumbnailModel: Any? = 
         Box(
             modifier =
                 modifier
-                    .width(160.dp)
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
+                    .width(112.dp)
+                    .aspectRatio(16f / 9f)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         ) {}
@@ -350,46 +342,51 @@ private fun TitleText(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            modifier = Modifier.padding(top = 3.dp),
-            text = uploader,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (uploader.isNotBlank() && uploader != "null") {
+            Text(
+                modifier = Modifier.padding(top = 3.dp),
+                text = uploader,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
 private fun VideoInfoLabel(modifier: Modifier = Modifier, duration: Int, fileSizeApprox: Double) {
+    if (duration <= 0 && fileSizeApprox <= 0) return
     Surface(
         modifier = modifier.padding(4.dp),
         color = LabelContainerColor,
         shape = MaterialTheme.shapes.extraSmall,
     ) {
-        val fileSizeText = fileSizeApprox.toFileSizeText()
-        val durationText = duration.toDurationText()
+        val labels =
+            listOfNotNull(
+                fileSizeApprox.takeIf { it > 0 }?.toFileSizeText(),
+                duration.takeIf { it > 0 }?.toDurationText(),
+            )
         Text(
             modifier = Modifier.padding(horizontal = 4.dp),
-            text = "$fileSizeText  $durationText",
+            text = labels.joinToString("  "),
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
         )
     }
 }
 
+private val transferRate = Regex("""\b[\d.]+\s*[KMGT]?i?B/s\b""")
+private val remainingTime = Regex("""\bETA\s+(\d+(?::\d\d){1,2})\b""")
+
+internal fun transferDetails(line: String): Pair<String?, String?> =
+    transferRate.find(line)?.value to remainingTime.find(line)?.groupValues?.get(1)
+
 @Composable
 fun CardStateIndicator(modifier: Modifier = Modifier, downloadState: Task.DownloadState) {
-    Surface(
-        modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-        color = LabelContainerColor,
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        CardItemStateText(
-            modifier = Modifier.padding(horizontal = 4.dp),
-            downloadState = downloadState,
-        )
+    Column(modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        ListItemStateText(downloadState = downloadState)
     }
 }
 
@@ -398,6 +395,7 @@ fun ListItemStateText(
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalDarkTheme.current.isDarkTheme(),
     downloadState: Task.DownloadState,
+    showFailureReason: Boolean = true,
 ) {
     val sizeModifier = Modifier.size(14.dp)
 
@@ -425,99 +423,79 @@ fun ListItemStateText(
                     }
                 }
             }
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-            when (downloadState) {
-                is Canceled -> {
-                    Icon(
-                        imageVector = Icons.Outlined.Cancel,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = sizeModifier,
-                    )
+        Column(modifier) {
+            Row(modifier = Modifier, verticalAlignment = Alignment.CenterVertically) {
+                when (downloadState) {
+                    is Canceled -> {
+                        Icon(
+                            imageVector = Icons.Outlined.Cancel,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = sizeModifier,
+                        )
+                    }
+                    is Completed -> {
+                        val color = GreenTonalPalettes.accent1(if (isDarkTheme) 80.0 else 40.0)
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = color,
+                            modifier = sizeModifier,
+                        )
+                    }
+                    is Error -> {
+                        Icon(
+                            imageVector = Icons.Rounded.Error,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = sizeModifier,
+                        )
+                    }
+                    is FetchingInfo,
+                    Idle,
+                    ReadyWithInfo -> {
+                        CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
+                    }
+                    is Running -> Unit
                 }
-                is Completed -> {
-                    val color = GreenTonalPalettes.accent1(if (isDarkTheme) 80.0 else 40.0)
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = sizeModifier,
+
+                if (downloadState !is Running) Spacer(Modifier.width(8.dp))
+
+                Text(
+                    text = if (downloadState is Task.DownloadState.Cancelable && downloadState.waitingForRetry)
+                        stringResource(R.string.waiting_for_retry) else text,
+                    modifier = Modifier,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (downloadState is Error) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (downloadState is Running && !downloadState.waitingForRetry) {
+                val bar = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                if (downloadState.progress >= 0) {
+                    LinearProgressIndicator(
+                        progress = { downloadState.progress.coerceIn(0f, 1f) },
+                        modifier = bar,
                     )
+                } else {
+                    LinearProgressIndicator(modifier = bar)
                 }
-                is Error -> {
-                    Icon(
-                        imageVector = Icons.Rounded.Error,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = sizeModifier,
-                    )
-                }
-                is FetchingInfo,
-                Idle,
-                ReadyWithInfo -> {
-                    CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
-                }
-                is Running -> {
-                    val progress = downloadState.progress
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = sizeModifier,
-                        strokeWidth = 2.5.dp,
-                    )
+                val (rate, eta) = transferDetails(downloadState.progressText)
+                val details = listOfNotNull(rate, eta?.let { stringResource(R.string.eta_value, it) })
+                if (details.isNotEmpty()) {
+                    Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 }
             }
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                text = if (downloadState is Task.DownloadState.Cancelable && downloadState.waitingForRetry)
-                    stringResource(R.string.waiting_for_retry) else text,
-                modifier = Modifier,
-                style = MaterialTheme.typography.labelMedium.merge(letterSpacing = 0.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (showFailureReason && downloadState is Error) {
+                Text(
+                    stringResource(classifyFailure(downloadState.throwable.message).messageId),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task.DownloadState) {
-    val errorColor =
-        MaterialTheme.colorScheme.run {
-            if (LocalDarkTheme.current.isDarkTheme()) error else errorContainer
-        }
-    val textStyle = MaterialTheme.typography.labelSmall
-    val contentColor = Color.White
-
-    val text =
-        when (downloadState) {
-            is Canceled -> R.string.status_canceled
-            is Completed -> R.string.status_downloaded
-            is Error -> R.string.status_error
-            is FetchingInfo -> R.string.status_fetching_video_info
-            Idle -> R.string.status_enqueued
-            ReadyWithInfo -> R.string.status_enqueued
-            is Running -> R.string.status_downloading
-        }
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (downloadState is Error) {
-            Icon(
-                imageVector = Icons.Rounded.Error,
-                contentDescription = null,
-                tint = errorColor,
-                modifier = Modifier.size(12.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(
-            text = stringResource(
-                if (downloadState is Task.DownloadState.Cancelable && downloadState.waitingForRetry)
-                    R.string.waiting_for_retry else text
-            ),
-            modifier = Modifier,
-            style = textStyle,
-            color = contentColor,
-        )
     }
 }
 
@@ -597,11 +575,11 @@ fun RestartButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.retry_download), onClick = onClick)
     ) {
         Icon(
             imageVector = Icons.Rounded.RestartAlt,
-            contentDescription = stringResource(R.string.restart),
+            contentDescription = stringResource(R.string.retry_download),
             modifier = Modifier.size(IconSize).align(Alignment.Center),
             tint = ActionButtonContentColor,
         )

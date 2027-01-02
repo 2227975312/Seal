@@ -1,14 +1,8 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
-import com.junkfood.seal.util.DownloadPreferences
-import com.junkfood.seal.util.createFromPreferences
-import com.junkfood.seal.ui.component.rememberSealSheetState
-import com.junkfood.seal.ui.common.copyPlainText
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
@@ -25,7 +19,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +39,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
@@ -56,11 +50,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -68,7 +62,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +88,7 @@ import com.junkfood.seal.R
 import com.junkfood.seal.download.classifyFailure
 import com.junkfood.seal.download.messageId
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
+import com.junkfood.seal.ui.common.copyPlainText
 import com.junkfood.seal.ui.common.motion.materialSharedAxisX
 import com.junkfood.seal.ui.component.ButtonChip
 import com.junkfood.seal.ui.component.DrawerSheetSubtitle
@@ -103,6 +97,7 @@ import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SingleChoiceChip
 import com.junkfood.seal.ui.component.SingleChoiceSegmentedButton
 import com.junkfood.seal.ui.component.VideoFilterChip
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.page.command.TemplatePickerDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.ActionButton.Download
 import com.junkfood.seal.ui.page.downloadv2.configure.ActionButton.FetchInfo
@@ -122,15 +117,14 @@ import com.junkfood.seal.util.AUDIO_CONVERSION_FORMAT
 import com.junkfood.seal.util.AUDIO_CONVERT
 import com.junkfood.seal.util.AUDIO_FORMAT
 import com.junkfood.seal.util.AUDIO_QUALITY
-import com.junkfood.seal.util.COOKIES
 import com.junkfood.seal.util.CUSTOM_COMMAND
 import com.junkfood.seal.util.DatabaseUtil
+import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.DownloadType
 import com.junkfood.seal.util.DownloadType.Audio
 import com.junkfood.seal.util.DownloadType.Command
 import com.junkfood.seal.util.DownloadType.Playlist
 import com.junkfood.seal.util.DownloadType.Video
-import com.junkfood.seal.util.DownloadType.entries
 import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PreferenceStrings
 import com.junkfood.seal.util.PreferenceUtil
@@ -138,22 +132,21 @@ import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateInt
-import com.junkfood.seal.util.SUBTITLE
 import com.junkfood.seal.util.TEMPLATE_ID
-import com.junkfood.seal.util.THUMBNAIL
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.USE_CUSTOM_AUDIO_PRESET
 import com.junkfood.seal.util.VIDEO_FORMAT
 import com.junkfood.seal.util.VIDEO_QUALITY
+import com.junkfood.seal.util.createFromPreferences
 import kotlinx.coroutines.launch
 
 @Composable
 private fun DownloadType.label(): String =
     stringResource(
         when (this) {
-            Audio -> R.string.audio
+            Audio -> R.string.audio_mode
             Video -> R.string.video
-            Command -> R.string.commands
+            Command -> R.string.custom_command
             Playlist -> R.string.playlist
         }
     )
@@ -162,11 +155,6 @@ val PreferencesMock = DownloadPreferences.EMPTY
 
 data class Config(
     val downloadType: DownloadType? = PreferenceUtil.getDownloadType(),
-    val typeEntries: List<DownloadType> =
-        when (CUSTOM_COMMAND.getBoolean()) {
-            true -> DownloadType.entries
-            false -> DownloadType.entries - Command
-        },
     val useFormatSelection: Boolean = FORMAT_SELECTION.getBoolean(),
     val savedLinks: Set<String> = PreferenceUtil.getSavedLinks(),
 ) {
@@ -238,7 +226,7 @@ fun DownloadDialog(
             onSave = {
                 VIDEO_FORMAT.updateInt(format)
                 VIDEO_QUALITY.updateInt(res)
-                onPreferencesUpdate(DownloadPreferences.createFromPreferences())
+                onPreferencesUpdate(preferences.refreshPreset())
             },
         )
     }
@@ -272,7 +260,7 @@ fun DownloadDialog(
                 AUDIO_CONVERSION_FORMAT.updateInt(conversionFmt)
                 AUDIO_CONVERT.updateBoolean(convertAudio)
                 AUDIO_FORMAT.updateInt(preferredFormat)
-                onPreferencesUpdate(DownloadPreferences.createFromPreferences())
+                onPreferencesUpdate(preferences.refreshPreset())
             },
         )
     }
@@ -350,31 +338,17 @@ private fun DownloadDialogContent(
         },
     ) { state ->
         when (state) {
-            is Configure -> {
-                check(state.urlList.isNotEmpty())
-                if (state.urlList.size == 1) {
+            InputUrl, is Configure -> {
+                val links = (state as? Configure)?.urlList.orEmpty()
+                if (links.size <= 1) {
                     ConfigurePage(
-                        url = state.urlList.first(),
+                        initialUrl = links.firstOrNull().orEmpty(),
                         config = config,
                         preferences = preferences,
                         onPresetEdit = onPresetEdit,
-                        onConfigSave = {
-                            Config.updatePreferences(newValue = it, oldValue = config)
-                        },
-                        settingChips = {
-                            AdditionalSettings(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                isQuickDownload = false,
-                                preference = preferences,
-                                selectedType = config.downloadType,
-                                onPreferenceUpdate = {
-                                    onPreferencesUpdate(
-                                        DownloadPreferences.createFromPreferences()
-                                    )
-                                },
-                            )
-                        },
-                        onActionPost = { onActionPost(it) },
+                        onConfigSave = { Config.updatePreferences(it, config) },
+                        onPreferencesUpdate = onPreferencesUpdate,
+                        onActionPost = onActionPost,
                     )
                 } else {
                     ConfigurePagePlaylistVariant(
@@ -386,7 +360,7 @@ private fun DownloadDialogContent(
                     ) {
                         onActionPost(
                             Action.DownloadWithPreset(
-                                urlList = state.urlList,
+                                urlList = links,
                                 preferences = preferences.copy(extractAudio = it == Audio),
                             )
                         )
@@ -404,14 +378,6 @@ private fun DownloadDialogContent(
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
                 }
-            }
-
-            InputUrl -> {
-                InputUrlPage(
-                    config = config,
-                    onConfigUpdate = { Config.updatePreferences(newValue = it, oldValue = config) },
-                    onActionPost = onActionPost,
-                )
             }
         }
     }
@@ -464,6 +430,7 @@ fun FormatPage(
         FormatPage(
             modifier = modifier,
             videoInfo = state.info,
+            preferences = state.preferences,
             onNavigateBack = {
                 scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
             },
@@ -488,29 +455,59 @@ private fun ConfigurePagePreview() {
                     Config(
                         downloadType = Audio,
                         useFormatSelection = true,
-                        typeEntries = entries - Command,
                     ),
                 preferences = PreferencesMock,
                 onConfigSave = {},
-                settingChips = {},
+                onPreferencesUpdate = {},
             ) {}
         }
     }
 }
 
+internal fun DownloadPreferences.refreshPreset(): DownloadPreferences {
+    val preset = DownloadPreferences.createFromPreferences()
+    return copy(
+        videoResolution = preset.videoResolution,
+        videoFormat = preset.videoFormat,
+        audioQuality = preset.audioQuality,
+        audioFormat = preset.audioFormat,
+        useCustomAudioPreset = preset.useCustomAudioPreset,
+        convertAudio = preset.convertAudio,
+        audioConvertFormat = preset.audioConvertFormat,
+    )
+}
+
 @Composable
 private fun ConfigurePage(
-    modifier: Modifier = Modifier,
-    url: String = "",
+    initialUrl: String = "",
     config: Config,
     preferences: DownloadPreferences,
-    settingChips: @Composable () -> Unit,
+    onPreferencesUpdate: (DownloadPreferences) -> Unit,
     onPresetEdit: (DownloadType?) -> Unit = {},
     onConfigSave: (Config) -> Unit,
     onActionPost: (Action) -> Unit,
 ) {
-    var selectedType by remember(config) { mutableStateOf(config.downloadType) }
-    var useFormatSelection by remember(config) { mutableStateOf(config.useFormatSelection) }
+    var input by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
+    val url = input.trim()
+    val modes = listOf(Video, Audio, Command)
+    var mode by rememberSaveable {
+        mutableStateOf(config.downloadType?.takeIf { it in modes } ?: Video)
+    }
+    var playlist by rememberSaveable { mutableStateOf(config.downloadType == Playlist) }
+    val selectedType = if (playlist && mode != Command) Playlist else mode
+    var manual by rememberSaveable { mutableStateOf(config.useFormatSelection) }
+    val useFormatSelection = selectedType != Playlist && manual
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var commandEnabled by remember { mutableStateOf(CUSTOM_COMMAND.getBoolean()) }
+    val options = preferences.copy(extractAudio = mode == Audio)
+    val directory =
+        when {
+            mode == Command -> preferences.commandDirectory.ifBlank { stringResource(R.string.defaults) }
+            preferences.sdcard -> preferences.sdcardUri
+            preferences.privateDirectory -> App.privateDownloadDir
+            mode == Audio -> App.audioDownloadDir
+            else -> App.videoDownloadDir
+        }
 
     var showTemplateSelectionDialog by remember { mutableStateOf(false) }
     var showTemplateCreatorDialog by remember { mutableStateOf(false) }
@@ -522,46 +519,32 @@ private fun ConfigurePage(
             templates.firstOrNull { it.id == selectedId }
         }
 
-    LaunchedEffect(selectedType) {
-        if (selectedType == Playlist) {
-            useFormatSelection = false
-        }
-    }
-
-    Column {
-        Column(modifier = modifier.padding(horizontal = 20.dp)) {
-            Header(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                title = stringResource(R.string.settings_before_download),
-                icon = Icons.Outlined.DoneAll,
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            InputUrlPage(
+                config = config,
+                value = input,
+                onValueChange = { input = it },
+                onConfigUpdate = onConfigSave,
+                onActionPost = onActionPost,
             )
-            DrawerSheetSubtitle(text = stringResource(id = R.string.download_type))
-            DownloadTypeSelectionGroup(
-                typeEntries = config.typeEntries,
-                selectedType = selectedType,
-                onSelect = { selectedType = it },
-            )
-            Column(modifier = Modifier.animateContentSize()) {
-                if (selectedType != Command) {
-                    DrawerSheetSubtitle(
-                        text = stringResource(id = R.string.format_selection),
-                        modifier = Modifier,
-                    )
-                    Preset(
-                        modifier = Modifier,
-                        preference = preferences,
-                        selected = !useFormatSelection,
-                        downloadType = selectedType,
-                        onClick = { useFormatSelection = false },
-                        showEditIcon = !useFormatSelection && selectedType != Playlist,
-                        onEdit = { onPresetEdit(selectedType) },
-                    )
-                    Custom(
-                        selected = useFormatSelection,
-                        enabled = selectedType != Playlist,
-                        onClick = { useFormatSelection = true },
-                    )
-                } else {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                DownloadTypeSelectionGroup(
+                    typeEntries = modes,
+                    selectedType = mode,
+                    onSelect = { mode = it },
+                )
+                if (mode == Command) {
+                    if (!commandEnabled) {
+                        VideoFilterChip(
+                            selected = false,
+                            label = stringResource(R.string.use_custom_command),
+                            onClick = {
+                                CUSTOM_COMMAND.updateBoolean(true)
+                                commandEnabled = true
+                            },
+                        )
+                    }
                     if (showTemplateSelectionDialog) {
                         TemplatePickerDialog { showTemplateSelectionDialog = false }
                     }
@@ -604,62 +587,87 @@ private fun ConfigurePage(
                             )
                         }
                     }
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        VideoFilterChip(
+                            selected = playlist,
+                            label = stringResource(R.string.playlist),
+                            onClick = { playlist = !playlist },
+                        )
+                        VideoFilterChip(
+                            selected = preferences.createThumbnail,
+                            label = stringResource(R.string.create_thumbnail),
+                            onClick = {
+                                onPreferencesUpdate(preferences.copy(createThumbnail = !preferences.createThumbnail))
+                            },
+                        )
+                    }
                 }
+                Text(
+                    text = stringResource(R.string.save_path, directory),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                VideoFilterChip(
+                    selected = preferences.privateMode,
+                    label = stringResource(R.string.private_mode),
+                    onClick = { onPreferencesUpdate(preferences.copy(privateMode = !preferences.privateMode)) },
+                )
+            }
+            ExpandableTitle(
+                expanded = expanded,
+                onClick = { expanded = !expanded },
+                summary = if (mode == Command || playlist) null
+                    else stringResource(if (manual) R.string.custom else R.string.preset),
+            ) {
+                if (mode != Command && !playlist) {
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        Preset(
+                            preference = preferences,
+                            selected = !manual,
+                            downloadType = mode,
+                            onClick = { manual = false },
+                            showEditIcon = !manual,
+                            onEdit = { onPresetEdit(mode) },
+                        )
+                        Custom(selected = manual, onClick = { manual = true })
+                    }
+                }
+                AdditionalSettings(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    preference = preferences,
+                    selectedType = mode,
+                    onPreferencesUpdate = onPreferencesUpdate,
+                )
             }
         }
-        var expanded by remember { mutableStateOf(false) }
-        ExpandableTitle(expanded = expanded, onClick = { expanded = true }) { settingChips() }
 
         ActionButtons(
             modifier = Modifier.padding(horizontal = 20.dp),
-            canProceed = selectedType in config.typeEntries && (selectedType != Command || template != null),
+            canProceed = url.isNotBlank() && (mode != Command || (commandEnabled && template != null)),
             selectedType = selectedType,
             useFormatSelection = useFormatSelection,
             onCancel = { onActionPost(Action.HideSheet) },
             onDownload = {
-                onConfigSave(
-                    config.copy(
-                        useFormatSelection = useFormatSelection,
-                        downloadType = selectedType,
-                    )
-                )
-                onActionPost(
-                    Action.DownloadWithPreset(
-                        urlList = listOf(url),
-                        preferences = preferences.copy(extractAudio = selectedType == Audio),
-                    )
-                )
+                onConfigSave(config.copy(useFormatSelection = manual, downloadType = selectedType))
+                onActionPost(Action.DownloadWithPreset(listOf(url), options))
             },
             onFetchInfo = {
-                onConfigSave(
-                    config.copy(
-                        useFormatSelection = useFormatSelection,
-                        downloadType = selectedType,
-                    )
-                )
-                if (selectedType == Playlist) {
-                    onActionPost(Action.FetchPlaylist(url = url, preferences = preferences))
+                onConfigSave(config.copy(useFormatSelection = manual, downloadType = selectedType))
+                if (playlist) {
+                    onActionPost(Action.FetchPlaylist(url = url, preferences = options))
                 } else {
                     onActionPost(
-                        Action.FetchFormats(
-                            url = url,
-                            audioOnly = selectedType == Audio,
-                            preferences = preferences,
-                        )
+                        Action.FetchFormats(url = url, audioOnly = mode == Audio, preferences = options)
                     )
                 }
             },
             onTaskStart = {
                 if (template == null) return@ActionButtons
-                onConfigSave(
-                    config.copy(
-                        useFormatSelection = useFormatSelection,
-                        downloadType = selectedType,
-                    )
-                )
-                onActionPost(
-                    Action.RunCommand(url = url, template = template, preferences = preferences)
-                )
+                onConfigSave(config.copy(downloadType = Command))
+                onActionPost(Action.RunCommand(url = url, template = template, preferences = options))
             },
         )
     }
@@ -676,9 +684,11 @@ fun ConfigurePagePlaylistVariant(
     onDownload: (DownloadType) -> Unit,
 ) {
 
-    var selectedType by remember(initialDownloadType) { mutableStateOf(initialDownloadType) }
+    var selectedType by remember(initialDownloadType) {
+        mutableStateOf(if (initialDownloadType == Audio) Audio else Video)
+    }
 
-    Column {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Column(modifier = modifier.padding(horizontal = 20.dp)) {
             Header(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -706,15 +716,12 @@ fun ConfigurePagePlaylistVariant(
             )
         }
         var expanded by remember { mutableStateOf(false) }
-        ExpandableTitle(expanded = expanded, onClick = { expanded = true }) {
+        ExpandableTitle(expanded = expanded, onClick = { expanded = !expanded }) {
             AdditionalSettings(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                isQuickDownload = false,
                 preference = preferences,
-                selectedType = Audio,
-                onPreferenceUpdate = {
-                    onPreferencesUpdate(DownloadPreferences.createFromPreferences())
-                },
+                selectedType = selectedType,
+                onPreferencesUpdate = onPreferencesUpdate,
             )
         }
 
@@ -725,7 +732,7 @@ fun ConfigurePagePlaylistVariant(
             useFormatSelection = false,
             onCancel = onDismissRequest,
             onDownload = {
-                onDownload(initialDownloadType)
+                onDownload(selectedType)
                 onDismissRequest()
             },
             onFetchInfo = { throw IllegalStateException() },
@@ -737,63 +744,64 @@ fun ConfigurePagePlaylistVariant(
 @Composable
 private fun AdditionalSettings(
     modifier: Modifier = Modifier,
-    isQuickDownload: Boolean,
     selectedType: DownloadType?,
     preference: DownloadPreferences,
-    onNavigateToCookieGeneratorPage: (String) -> Unit = {},
-    onPreferenceUpdate: () -> Unit,
+    onPreferencesUpdate: (DownloadPreferences) -> Unit,
 ) {
-    val cookiesProfiles by DatabaseUtil.getCookiesFlow().collectAsStateWithLifecycle(emptyList())
-    var showCookiesDialog by rememberSaveable { mutableStateOf(false) }
-
+    val profiles by DatabaseUtil.getCookiesFlow().collectAsStateWithLifecycle(emptyList())
+    var showCookies by rememberSaveable { mutableStateOf(false) }
     with(preference) {
-        Row(modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            if (cookiesProfiles.isNotEmpty()) {
-                VideoFilterChip(
-                    selected = preference.cookies,
-                    onClick = {
-                        if (isQuickDownload) {
-                            COOKIES.updateBoolean(!cookies)
-                            onPreferenceUpdate()
-                        } else {
-                            showCookiesDialog = true
-                        }
-                    },
-                    label = stringResource(id = R.string.cookies),
+        Column(modifier) {
+            if (selectedType != Command) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    VideoFilterChip(
+                        selected = downloadSubtitle,
+                        label = stringResource(R.string.download_subtitles),
+                        onClick = { onPreferencesUpdate(copy(downloadSubtitle = !downloadSubtitle)) },
+                    )
+                    if (selectedType == Video && downloadSubtitle) {
+                        VideoFilterChip(
+                            selected = embedSubtitle,
+                            label = stringResource(R.string.embed_subtitles),
+                            onClick = { onPreferencesUpdate(copy(embedSubtitle = !embedSubtitle)) },
+                        )
+                    }
+                }
+                if (selectedType == Audio) {
+                    VideoFilterChip(
+                        selected = embedMetadata,
+                        label = stringResource(R.string.embed_metadata),
+                        onClick = { onPreferencesUpdate(copy(embedMetadata = !embedMetadata)) },
+                    )
+                } else {
+                    VideoFilterChip(
+                        selected = embedThumbnail,
+                        label = stringResource(R.string.embed_thumbnail),
+                        onClick = { onPreferencesUpdate(copy(embedThumbnail = !embedThumbnail)) },
+                    )
+                }
+            } else {
+                Text(
+                    stringResource(R.string.custom_command_enabled_hint),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
-
-            VideoFilterChip(
-                selected = downloadSubtitle,
-                enabled = selectedType != Command,
-                onClick = {
-                    SUBTITLE.updateBoolean(!downloadSubtitle)
-                    onPreferenceUpdate()
-                },
-                label = stringResource(id = R.string.download_subtitles),
-            )
-            VideoFilterChip(
-                selected = createThumbnail,
-                enabled = selectedType != Command,
-                onClick = {
-                    THUMBNAIL.updateBoolean(!createThumbnail)
-                    onPreferenceUpdate()
-                },
-                label = stringResource(R.string.create_thumbnail),
-            )
+            if (profiles.isNotEmpty()) {
+                VideoFilterChip(
+                    selected = cookies,
+                    label = stringResource(R.string.cookies),
+                    onClick = { showCookies = true },
+                )
+            }
         }
-
-        if (showCookiesDialog && cookiesProfiles.isNotEmpty()) {
+        if (showCookies && profiles.isNotEmpty()) {
             CookiesQuickSettingsDialog(
-                onDismissRequest = { showCookiesDialog = false },
-                onConfirm = {},
-                cookieProfiles = cookiesProfiles,
-                onCookieProfileClicked = { onNavigateToCookieGeneratorPage(it.url) },
+                onDismissRequest = { showCookies = false },
+                onConfirm = { showCookies = false },
+                cookieProfiles = profiles,
+                onCookieProfileClicked = {},
                 isCookiesEnabled = cookies,
-                onCookiesToggled = {
-                    COOKIES.updateBoolean(!cookies)
-                    onPreferenceUpdate()
-                },
+                onCookiesToggled = { onPreferencesUpdate(copy(cookies = !cookies)) },
             )
         }
     }
@@ -801,50 +809,34 @@ private fun AdditionalSettings(
 
 @Composable
 fun ExpandableTitle(
+    summary: String? = null,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
     onClick: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    Column {
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(thickness = Dp.Hairline, modifier = Modifier.padding(horizontal = 20.dp))
-        Column(
-            modifier =
-                modifier
-                    .clickable(
-                        onClick = onClick,
-                        onClickLabel = stringResource(R.string.show_more_actions),
-                        enabled = !expanded,
-                    )
-                    .padding(top = 12.dp, bottom = 8.dp)
+    Column(modifier) {
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(modifier = Modifier.width(24.dp))
+            Text(
+                text = stringResource(R.string.advanced_options),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (summary != null) {
                 Text(
-                    text = stringResource(R.string.additional_settings),
+                    summary,
+                    modifier = Modifier.padding(end = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(modifier = Modifier.weight(1f))
-                if (!expanded) {
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(32.dp))
-                }
             }
-            AnimatedVisibility(expanded) {
-                Column {
-                    Spacer(Modifier.height(8.dp))
-                    content()
-                }
-            }
+            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
         }
+        if (expanded) content()
     }
 }
 
@@ -936,7 +928,7 @@ private fun DownloadTypeSelectionGroup(
     onSelect: (DownloadType) -> Unit,
 ) {
     val typeCount = typeEntries.size
-    if (typeCount == DownloadType.entries.size) {
+    if (typeCount >= 3) {
         LazyRow(modifier = modifier) {
             items(typeEntries) { type ->
                 SingleChoiceChip(

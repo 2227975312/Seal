@@ -87,7 +87,7 @@ fun PlaylistSelectionPage(
     onDismissRequest: () -> Unit = {},
 ) {
     var preferences by remember {
-        mutableStateOf(DownloadPreferences.createFromPreferences())
+        mutableStateOf(state.preferences)
     }
     var showVideoPresetDialog by remember { mutableStateOf(false) }
     var showAudioPresetDialog by remember { mutableStateOf(false) }
@@ -135,7 +135,7 @@ fun PlaylistSelectionPage(
         ) {
             ConfigurePagePlaylistVariant(
                 modifier = Modifier,
-                initialDownloadType = Video,
+                initialDownloadType = if (preferences.extractAudio) Audio else Video,
                 preferences = preferences,
                 onPreferencesUpdate = { preferences = it },
                 onPresetEdit = { type ->
@@ -173,7 +173,7 @@ fun PlaylistSelectionPage(
             onSave = {
                 VIDEO_FORMAT.updateInt(format)
                 VIDEO_QUALITY.updateInt(res)
-                preferences = DownloadPreferences.createFromPreferences()
+                preferences = preferences.refreshPreset()
             },
         )
     }
@@ -207,7 +207,7 @@ fun PlaylistSelectionPage(
                 AUDIO_CONVERSION_FORMAT.updateInt(conversionFmt)
                 AUDIO_CONVERT.updateBoolean(convertAudio)
                 AUDIO_FORMAT.updateInt(preferredFormat)
-                preferences = DownloadPreferences.createFromPreferences()
+                preferences = preferences.refreshPreset()
             },
         )
     }

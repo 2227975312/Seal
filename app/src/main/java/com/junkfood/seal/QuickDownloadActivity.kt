@@ -29,34 +29,17 @@ import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Se
 import com.junkfood.seal.ui.page.downloadv2.configure.FormatPage
 import com.junkfood.seal.ui.page.downloadv2.configure.PlaylistSelectionPage
 import com.junkfood.seal.ui.theme.SealTheme
-import com.junkfood.seal.util.matchUrlFromSharedText
 import kotlinx.coroutines.launch
-import org.koin.androidx.viewmodel.ext.android.getViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 private const val TAG = "QuickDownloadActivity"
 
 class QuickDownloadActivity : ComponentActivity() {
-    private var sharedUrlCached: String = ""
+    private val dialogViewModel: DownloadDialogViewModel by viewModel()
 
-    private fun Intent.getSharedURL(): String? {
-        val intent = this
-
-        return when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                intent.dataString
-            }
-
-            Intent.ACTION_SEND -> {
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedContent ->
-                    intent.removeExtra(Intent.EXTRA_TEXT)
-                    matchUrlFromSharedText(sharedContent)
-                }
-            }
-
-            else -> {
-                null
-            }
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.sharedDownloadUrl()?.let { dialogViewModel.postAction(Action.ShowSheet(listOf(it))) }
     }
 
     override fun onDestroy() {
@@ -67,10 +50,10 @@ class QuickDownloadActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getSharedURL()?.let { sharedUrlCached = it }
-
-        if (sharedUrlCached.isEmpty()) {
-            finish()
+        val viewModel = dialogViewModel
+        if (savedInstanceState == null) {
+            val url = intent.sharedDownloadUrl() ?: return finish()
+            viewModel.postAction(Action.ShowSheet(listOf(url)))
         }
 
         App.startService(this)
@@ -85,9 +68,6 @@ class QuickDownloadActivity : ComponentActivity() {
             )
             setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
         }
-
-        val viewModel: DownloadDialogViewModel = getViewModel()
-        viewModel.postAction(Action.ShowSheet(listOf(sharedUrlCached)))
 
         setContent {
             SettingsProvider(calculateWindowSizeClass(this).widthSizeClass) {

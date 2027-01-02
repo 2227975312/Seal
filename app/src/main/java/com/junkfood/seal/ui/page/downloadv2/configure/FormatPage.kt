@@ -98,12 +98,10 @@ import com.junkfood.seal.ui.page.download.VideoSelectionSlider
 import com.junkfood.seal.ui.page.settings.general.DialogCheckBoxItem
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.ui.theme.generateLabelColor
-import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.MERGE_MULTI_AUDIO_STREAM
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getString
 import com.junkfood.seal.util.PreferenceUtil.updateString
-import com.junkfood.seal.util.SUBTITLE
 import com.junkfood.seal.util.SUBTITLE_LANGUAGE
 import com.junkfood.seal.util.VIDEO_CLIP
 import com.junkfood.seal.util.toHttpsUrl
@@ -128,14 +126,15 @@ private data class FormatConfig(
 fun FormatPage(
     modifier: Modifier = Modifier,
     videoInfo: VideoInfo,
+    preferences: DownloadPreferences,
     downloader: DownloaderV2 = koinInject(),
     onNavigateBack: () -> Unit = {},
 ) {
     if (videoInfo.formats.isNullOrEmpty()) return
-    val audioOnly = EXTRACT_AUDIO.getBoolean()
+    val audioOnly = preferences.extractAudio
     val mergeAudioStream = MERGE_MULTI_AUDIO_STREAM.getBoolean()
     val subtitleLanguageRegex = SUBTITLE_LANGUAGE.getString()
-    val downloadSubtitle = SUBTITLE.getBoolean()
+    val downloadSubtitle = preferences.downloadSubtitle
     val initialSelectedSubtitles =
         if (downloadSubtitle) {
             videoInfo
@@ -153,6 +152,7 @@ fun FormatPage(
         modifier = modifier,
         videoInfo = videoInfo,
         onNavigateBack = onNavigateBack,
+        preferences = preferences,
         audioOnly = audioOnly,
         mergeAudioStream = !audioOnly && mergeAudioStream,
         selectedSubtitleCodes = initialSelectedSubtitles,
@@ -287,6 +287,7 @@ fun FormatPagePreview() {
 private fun FormatPageImpl(
     modifier: Modifier = Modifier,
     videoInfo: VideoInfo = VideoInfo(),
+    preferences: DownloadPreferences? = null,
     audioOnly: Boolean = false,
     mergeAudioStream: Boolean = false,
     isClippingAvailable: Boolean = false,
@@ -394,7 +395,7 @@ private fun FormatPageImpl(
     val selectedAutoCaptions = remember { mutableStateListOf<String>() }
     val audioOutput = audioOnly || (formatList.isNotEmpty() && formatList.all { it.isAudioOnly() })
     val hasSubtitles = selectedSubtitles.isNotEmpty() || selectedAutoCaptions.isNotEmpty()
-    val processing = rememberProcessing(formatList, audioOutput, hasSubtitles, isClippingVideo)
+    val processing = rememberProcessing(formatList, audioOutput, hasSubtitles, isClippingVideo, preferences)
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),

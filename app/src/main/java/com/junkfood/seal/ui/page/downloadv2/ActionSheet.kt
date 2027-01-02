@@ -224,17 +224,19 @@ fun Title(imageModel: Any?, title: String, author: String, downloadState: Downlo
         Column(modifier = Modifier.height(IntrinsicSize.Min)) {
             Column(Modifier) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = author,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (author.isNotBlank() && author != "null") {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = author,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(modifier = Modifier.weight(1f))
             Spacer(Modifier.height(8.dp))
 
-            ListItemStateText(downloadState = downloadState)
+            ListItemStateText(downloadState = downloadState, showFailureReason = false)
         }
     }
 }

@@ -8,10 +8,12 @@ import com.junkfood.seal.download.Task.RestartableAction.*
 import com.junkfood.seal.download.Task.TypeInfo
 import com.junkfood.seal.download.TaskFactory
 import com.junkfood.seal.download.UpdateInterval
+import com.junkfood.seal.download.media.VideoInfo
 import com.junkfood.seal.download.ownedBy
 import com.junkfood.seal.download.request.containsArchiveEntry
 import com.junkfood.seal.download.restartState
 import com.junkfood.seal.ui.page.downloadv2.Filter
+import com.junkfood.seal.ui.page.downloadv2.transferDetails
 import com.junkfood.seal.util.DownloadPreferences
 import com.junkfood.seal.util.EngineGate
 import kotlinx.coroutines.CoroutineStart
@@ -74,6 +76,39 @@ class DownloadQueueTest {
         assertTrue(Filter.All.matches(Idle))
         assertTrue(Filter.Downloading.matches(ReadyWithInfo))
         assertTrue(Filter.Canceled.matches(Canceled(Download)))
+    }
+
+    @Test fun activeQueueExcludesFailuresAndCancellations() {
+        val active =
+            listOf(
+                Idle,
+                ReadyWithInfo,
+                FetchingInfo(taskId = "fetch"),
+                Running(taskId = "download"),
+                FetchingInfo(taskId = "fetch", waitingForRetry = true),
+                Running(taskId = "download", waitingForRetry = true),
+            )
+        val failed = Task.DownloadState.Error(action = Download)
+        val canceled = Canceled(Download)
+        val states = active + listOf(failed, canceled, Completed(null))
+        assertEquals(active, states.filter(Filter.Downloading::matches))
+        assertEquals(listOf(failed), states.filter(Filter.Failed::matches))
+        assertEquals(listOf(canceled), states.filter(Filter.Canceled::matches))
+    }
+
+    @Test fun missingUploaderDoesNotProduceNullText() {
+        val info = VideoInfo(title = "Local")
+        assertEquals("", Task.ViewState.fromVideoInfo(info).uploader)
+        assertEquals("Channel", Task.ViewState.fromVideoInfo(info.copy(channel = "Channel")).uploader)
+    }
+
+    @Test fun progressOnlyShowsAvailableTransferDetails() {
+        assertEquals(
+            "2.30MiB/s" to "01:02:03",
+            transferDetails("[download] 42.1% of 1GiB at 2.30MiB/s ETA 01:02:03"),
+        )
+        assertEquals("921KiB/s" to null, transferDetails("at 921KiB/s ETA Unknown"))
+        assertEquals(null to null, transferDetails("[Merger] Merging formats"))
     }
 
     @Test fun retryCommandAlwaysStartsFromIdle() {

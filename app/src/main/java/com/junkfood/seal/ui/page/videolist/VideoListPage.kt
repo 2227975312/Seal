@@ -1,15 +1,10 @@
 package com.junkfood.seal.ui.page.videolist
 
-import com.junkfood.seal.ui.component.rememberSealSheetState
-import com.junkfood.seal.ui.common.copyPlainText
-import com.junkfood.seal.ui.common.readPlainText
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -24,8 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -52,8 +45,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -88,8 +81,8 @@ import com.junkfood.seal.database.backup.BackupUtil.toJsonString
 import com.junkfood.seal.database.backup.BackupUtil.toURLListString
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
-import com.junkfood.seal.ui.common.LocalWindowWidthState
-import com.junkfood.seal.ui.component.BackButton
+import com.junkfood.seal.ui.common.copyPlainText
+import com.junkfood.seal.ui.common.readPlainText
 import com.junkfood.seal.ui.component.CheckBoxItem
 import com.junkfood.seal.ui.component.ConfirmButton
 import com.junkfood.seal.ui.component.DismissButton
@@ -97,12 +90,16 @@ import com.junkfood.seal.ui.component.MediaListItem
 import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.component.SealSearchBar
 import com.junkfood.seal.ui.component.VideoFilterChip
+import com.junkfood.seal.ui.component.rememberSealSheetState
 import com.junkfood.seal.ui.svg.DynamicColorImageVectors
 import com.junkfood.seal.ui.svg.drawablevectors.videoSteaming
 import com.junkfood.seal.util.AUDIO_REGEX
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.toFileSizeText
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -134,7 +131,11 @@ private const val TAG = "VideoListPage"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBack: () -> Unit) {
+fun VideoListPage(
+    isSelectEnabled: Boolean,
+    onSelectionChange: (Boolean) -> Unit,
+    viewModel: VideoListViewModel = koinViewModel(),
+) {
     val viewState by viewModel.stateFlow.collectAsStateWithLifecycle()
     val fullVideoList by viewModel.videoListFlow.collectAsStateWithLifecycle(emptyList())
     val searchedVideoList by
@@ -164,7 +165,9 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
 
     var currentVideoInfo by remember { mutableStateOf(DownloadedVideoInfo()) }
 
-    var isSelectEnabled by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { onSelectionChange(false) }
+    }
     var showRemoveMultipleItemsDialog by remember { mutableStateOf(false) }
 
     var showExportDialog by remember { mutableStateOf(false) }
@@ -177,15 +180,19 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
         Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup()) {
             Row(modifier = Modifier.padding(horizontal = 8.dp)) {
                 VideoFilterChip(
-                    selected = viewState.audioFilter,
-                    onClick = { viewModel.clickAudioFilter() },
-                    label = stringResource(id = R.string.audio),
+                    selected = !viewState.videoFilter && !viewState.audioFilter,
+                    onClick = viewModel::clearTypeFilter,
+                    label = stringResource(R.string.all),
                 )
-
                 VideoFilterChip(
                     selected = viewState.videoFilter,
                     onClick = { viewModel.clickVideoFilter() },
                     label = stringResource(id = R.string.video),
+                )
+                VideoFilterChip(
+                    selected = viewState.audioFilter,
+                    onClick = { viewModel.clickAudioFilter() },
+                    label = stringResource(id = R.string.audio),
                 )
                 if (filterSet.size > 1) {
                     VerticalDivider(
@@ -268,7 +275,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
 
     BackHandler(isSelectEnabled || viewState.isSearching) {
         if (isSelectEnabled) {
-            isSelectEnabled = false
+            onSelectionChange(false)
         } else {
             viewModel.toggleSearch(false)
         }
@@ -287,7 +294,6 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                 title = {
                     Text(modifier = Modifier, text = stringResource(R.string.downloads_history))
                 },
-                navigationIcon = { BackButton { onNavigateBack() } },
                 actions = {
                     Row {
                         if (fullVideoList.isNotEmpty()) {
@@ -440,12 +446,16 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                 }
             }
 
-        val cellCount =
-            when (LocalWindowWidthState.current) {
-                WindowWidthSizeClass.Expanded -> 2
-                else -> 1
+        val zone = ZoneId.systemDefault()
+        val groups =
+            remember(videoList, viewState, filterSet, zone) {
+                videoList.filter { it.filterSort(viewState, filterSet) }.groupBy { info ->
+                    info.downloadedAtMillis.takeIf { it > 0 }?.let {
+                        Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+                    }
+                }
             }
-        val span: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(cellCount) }
+        val dateFormat = remember { DateTimeFormatter.ofPattern("yyyy年M月d日") }
         LazyColumn(modifier = Modifier, state = lazyListState, contentPadding = innerPadding) {
             if (fullVideoList.isNotEmpty()) {
                 item {
@@ -463,16 +473,18 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                     }
                 }
             }
-            for (info in videoList) {
-
-                item(key = info.id, contentType = { info.videoPath.contains(AUDIO_REGEX) }) {
-                    with(info) {
-                        AnimatedVisibility(
-                            modifier = Modifier,
-                            visible = info.filterSort(viewState, filterSet),
-                            exit = shrinkVertically() + fadeOut(),
-                            enter = expandVertically() + fadeIn(),
-                        ) {
+            groups.forEach { (date, records) ->
+                item(key = "day-$date") {
+                    Text(
+                        text = date?.format(dateFormat) ?: stringResource(R.string.date_unknown),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                records.forEach { info ->
+                    item(key = info.id) {
+                        with(info) {
                             MediaListItem(
                                 modifier = Modifier,
                                 title = videoTitle,
@@ -495,7 +507,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                                     }
                                 },
                                 onLongClick = {
-                                    isSelectEnabled = true
+                                    onSelectionChange(true)
                                     selectedItemIds.add(id)
                                 },
                                 onShowContextMenu = {
@@ -569,7 +581,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                         deleteFile = deleteFile,
                     )
                     showRemoveMultipleItemsDialog = false
-                    isSelectEnabled = false
+                    onSelectionChange(false)
                 }
             },
             dismissButton = { DismissButton { showRemoveMultipleItemsDialog = false } },

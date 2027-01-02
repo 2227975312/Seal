@@ -33,7 +33,12 @@ class VideoListViewModel internal constructor(private val history: HistoryReposi
     private val _mediaInfoFlow = history.entries
 
     val videoListFlow: Flow<List<DownloadedVideoInfo>> =
-        _mediaInfoFlow.map { it.reversed().sortedBy { info -> info.filterByType() } }
+        _mediaInfoFlow.map { list ->
+            list.sortedWith(
+                compareByDescending<DownloadedVideoInfo> { it.downloadedAtMillis }
+                    .thenByDescending { it.id }
+            )
+        }
 
     val searchedVideoListFlow =
         videoListFlow.combine(stateFlow) { list, state ->
@@ -60,6 +65,10 @@ class VideoListViewModel internal constructor(private val history: HistoryReposi
         videoListFlow.flowOn(Dispatchers.IO).map { list ->
             list.associate { it.id to it.videoPath.getFileSize() }
         }
+
+    fun clearTypeFilter() {
+        mutableStateFlow.update { it.copy(videoFilter = false, audioFilter = false) }
+    }
 
     fun clickVideoFilter() {
         if (mutableStateFlow.value.videoFilter)

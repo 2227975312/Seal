@@ -1,6 +1,5 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
-import com.junkfood.seal.ui.common.readPlainText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.LocalIndication
@@ -27,14 +26,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddLink
-import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.ContentPasteGo
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,47 +67,46 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.junkfood.seal.R
+import com.junkfood.seal.ui.common.readPlainText
 import com.junkfood.seal.ui.component.ClearButton
 import com.junkfood.seal.ui.component.FilledButtonWithIcon
-import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.OutlinedDismissButton
 import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action
 import com.junkfood.seal.ui.theme.ErrorTonalPalettes
 import com.junkfood.seal.util.findURLsFromString
+import com.junkfood.seal.util.makeToast
 
 @Composable
 fun InputUrlPage(
     modifier: Modifier = Modifier,
     config: Config,
+    value: String,
+    onValueChange: (String) -> Unit,
     onConfigUpdate: (Config) -> Unit,
     onActionPost: (Action) -> Unit,
 ) {
-    val clipboardManager = LocalClipboard.current.nativeClipboard
-    val urlList = remember { mutableStateListOf<String>() }
-    val savedLinks = remember(config) { mutableStateListOf<String>() }
+    val savedLinks = remember { mutableStateListOf<String>().apply { addAll(config.savedLinks) } }
 
-    LaunchedEffect(Unit) {
-        clipboardManager.readPlainText()?.let {
-            urlList.clear()
-            urlList.addAll(findURLsFromString(it.toString()).toSet())
-        }
+    fun saveLinks() {
+        onConfigUpdate(config.copy(savedLinks = savedLinks.toSet()))
     }
-
-    LaunchedEffect(config) { savedLinks.addAll(config.savedLinks) }
 
     InputUrlPageImpl(
         modifier = modifier,
-        urlListFromClipboard = urlList,
+        value = value,
+        onValueChange = onValueChange,
         savedLinks = savedLinks,
-        onSaveLink = { savedLinks.add(it) },
-        onRemoveSavedLink = { savedLinks.remove(it) },
+        onSaveLink = {
+            savedLinks.add(it)
+            saveLinks()
+        },
+        onRemoveSavedLink = {
+            savedLinks.remove(it)
+            saveLinks()
+        },
         onActionPost = onActionPost,
     )
-
-    DisposableEffect(Unit) {
-        onDispose { onConfigUpdate(config.copy(savedLinks = savedLinks.toSet())) }
-    }
 }
 
 @Preview
@@ -119,7 +116,6 @@ private fun InputUrlPreview() {
         mutableStateListOf<String>().apply { repeat(20) { add("https://www.example$it.com/") } }
     }
     InputUrlPageImpl(
-        urlListFromClipboard = listOf("https://www.example.com"),
         savedLinks = urlList,
         onSaveLink = { urlList.add(it) },
         onRemoveSavedLink = { urlList.remove(it) },
@@ -128,33 +124,53 @@ private fun InputUrlPreview() {
 
 @Composable
 private fun InputUrlPageImpl(
+    value: String = "",
+    onValueChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
-    urlListFromClipboard: List<String>,
     savedLinks: List<String> = emptyList(),
     onSaveLink: (String) -> Unit = {},
     onRemoveSavedLink: (String) -> Unit = {},
     onActionPost: (Action) -> Unit,
 ) {
 
-    var url by remember { mutableStateOf("") }
+    val clipboard = LocalClipboard.current.nativeClipboard
+    val context = LocalContext.current
+    var urlListFromClipboard by remember { mutableStateOf(emptyList<String>()) }
+    val url = value
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         Header(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             title = stringResource(R.string.new_task),
             icon = Icons.Outlined.Add,
         )
         OutlinedTextField(
             value = url,
-            onValueChange = { url = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 32.dp),
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 20.dp),
             label = { Text(stringResource(R.string.video_url)) },
             maxLines = 3,
             trailingIcon = {
                 if (url.isNotEmpty()) {
-                    ClearButton { url = "" }
+                    ClearButton { onValueChange("") }
+                } else {
+                    IconButton(
+                        onClick = {
+                            val links = findURLsFromString(clipboard.readPlainText().orEmpty()).distinct()
+                            when (links.size) {
+                                0 -> context.makeToast(R.string.paste_fail_msg)
+                                1 -> onValueChange(links.first())
+                                else -> {
+                                    urlListFromClipboard = links
+                                    showPasteDialog = true
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste))
+                    }
                 }
             },
         )
@@ -162,51 +178,10 @@ private fun InputUrlPageImpl(
         LazyRow(
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 32.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
         ) {
-            if (urlListFromClipboard.isNotEmpty()) {
-                item(key = "paste url") {
-                    SuggestionChip(
-                        modifier = Modifier.animateItem(),
-                        onClick = { url = urlListFromClipboard.first() },
-                        label = { Text(stringResource(R.string.paste_msg)) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = null,
-                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-            }
-
-            if (urlListFromClipboard.size > 1) {
-                item(key = "paste multiple url") {
-                    SuggestionChip(
-                        modifier = Modifier.animateItem(),
-                        onClick = { showPasteDialog = true },
-                        label = {
-                            Text(
-                                stringResource(
-                                    R.string.select_multiple_link,
-                                    urlListFromClipboard.size,
-                                )
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPasteGo,
-                                contentDescription = null,
-                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-            }
-
             item(key = "saved urls") {
-                val addToSavedLinks by remember {
+                val addToSavedLinks by remember(url) {
                     derivedStateOf { url.isNotBlank() && !savedLinks.contains(url) }
                 }
                 if (addToSavedLinks || savedLinks.isNotEmpty()) {
@@ -244,29 +219,16 @@ private fun InputUrlPageImpl(
             }
         }
 
-        Row(
-            modifier =
-                Modifier.align(Alignment.End).padding(top = 24.dp).padding(horizontal = 32.dp)
-        ) {
-            OutlinedButtonWithIcon(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                onClick = { onActionPost(Action.HideSheet) },
-                icon = Icons.Outlined.Cancel,
-                text = stringResource(R.string.cancel),
-            )
-            FilledButtonWithIcon(
-                icon = Icons.AutoMirrored.Outlined.ArrowForward,
-                text = stringResource(R.string.proceed),
-            ) {
-                onActionPost(Action.ProceedWithURLs(listOf(url)))
-            }
-        }
+    }
+    fun selectLinks(links: List<String>) {
+        if (links.size == 1) onValueChange(links.first())
+        else if (links.isNotEmpty()) onActionPost(Action.ProceedWithURLs(links))
     }
     if (showPasteDialog) {
         URLSelectionDialog(
             urlListFromClipboard = urlListFromClipboard,
             onDismissRequest = { showPasteDialog = false },
-            onConfirm = { onActionPost(Action.ProceedWithURLs(it)) },
+            onConfirm = ::selectLinks,
         )
     }
 
@@ -274,7 +236,10 @@ private fun InputUrlPageImpl(
         SavedUrlDialogImpl(
             urls = savedLinks,
             onRemoveLink = onRemoveSavedLink,
-            onActionPost = onActionPost,
+            onActionPost = {
+                if (it is Action.ProceedWithURLs) selectLinks(it.urlList)
+                showSavedUrlDialog = false
+            },
             onDismissRequest = { showSavedUrlDialog = false },
         )
     }
